@@ -3,6 +3,8 @@ package com.caa.calendario;
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.CellStyle;
 import org.apache.poi.ss.usermodel.Font;
+import org.apache.poi.ss.usermodel.HorizontalAlignment;
+import org.apache.poi.ss.usermodel.IndexedColors;
 import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.ss.usermodel.Workbook;
@@ -19,7 +21,7 @@ import java.util.Map;
 public final class ExportadorCalendarioExcel {
 
     private static final List<String> COLUMNAS = List.of(
-            "Empresa", "Actividad", "Nº de expediente", "Correo", "Domicilio",
+            "Empresa", "Actividad", "Nº de expediente", "Correo", "Certificó",
             "Descripción del proceso", "Consultor", "Fecha Auditoría", "Fecha Notificación");
 
     private ExportadorCalendarioExcel() {
@@ -33,6 +35,20 @@ public final class ExportadorCalendarioExcel {
             fuenteEncabezado.setBold(true);
             estiloEncabezado.setFont(fuenteEncabezado);
 
+            CellStyle estiloCertificado = libro.createCellStyle();
+            estiloCertificado.setAlignment(HorizontalAlignment.CENTER);
+            Font fuenteCertificado = libro.createFont();
+            fuenteCertificado.setBold(true);
+            fuenteCertificado.setColor(IndexedColors.GREEN.getIndex());
+            estiloCertificado.setFont(fuenteCertificado);
+
+            CellStyle estiloNoCertificado = libro.createCellStyle();
+            estiloNoCertificado.setAlignment(HorizontalAlignment.CENTER);
+            Font fuenteNoCertificado = libro.createFont();
+            fuenteNoCertificado.setBold(true);
+            fuenteNoCertificado.setColor(IndexedColors.RED.getIndex());
+            estiloNoCertificado.setFont(fuenteNoCertificado);
+
             Sheet eventos = libro.createSheet("Eventos");
             escribirFila(eventos.createRow(0), COLUMNAS, estiloEncabezado);
             for (int i = 0; i < registros.size(); i++) {
@@ -41,7 +57,12 @@ public final class ExportadorCalendarioExcel {
                 for (int columna = 0; columna < COLUMNAS.size(); columna++) {
                     String encabezado = COLUMNAS.get(columna);
                     String clave = claveRegistro(encabezado);
-                    fila.createCell(columna).setCellValue(registro.getOrDefault(clave, ""));
+                    Cell celda = fila.createCell(columna);
+                    String valor = registro.getOrDefault(clave, "");
+                    celda.setCellValue(valor);
+                    if ("Certificó".equals(encabezado) && !valor.isBlank()) {
+                        celda.setCellStyle("✓".equals(valor) ? estiloCertificado : estiloNoCertificado);
+                    }
                 }
             }
             for (int columna = 0; columna < COLUMNAS.size(); columna++) {
@@ -67,7 +88,7 @@ public final class ExportadorCalendarioExcel {
         if ("Actividad".equals(encabezado)) return "actividad";
         if ("Nº de expediente".equals(encabezado)) return "fileNumber";
         if ("Correo".equals(encabezado)) return "email";
-        if ("Domicilio".equals(encabezado)) return "domicilio";
+        if ("Certificó".equals(encabezado)) return "certifico";
         if ("Descripción del proceso".equals(encabezado)) return "descripcion";
         if ("Consultor".equals(encabezado)) return "consultor";
         if ("Fecha Auditoría".equals(encabezado)) return "fechaAuditoria";

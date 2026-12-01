@@ -217,6 +217,9 @@ public class DocumentosController {
         }
         if (!hayNotificaciones)
             sb.append("     Sin notificaciones registradas.\n");
+        String estadoNotificacion = v.getOrDefault("estadoNotificacion", "");
+        if (!estadoNotificacion.isBlank())
+            sb.append("     Estado: ").append(estadoNotificacion).append("\n");
         sb.append("\n\n");
 
         String notaNumero = v.getOrDefault("notaNumero", "");

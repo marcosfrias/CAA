@@ -24,11 +24,8 @@ public final class ExpedientePane extends BorderPane {
     private final Button quitarAuditoria = new Button("−");
     private final Button agregarResolucion = new Button("+");
     private final Button quitarResolucion = new Button("−");
-    private final Button agregarNotificacion = new Button("+");
-    private final Button quitarNotificacion = new Button("−");
     private final HBox controlesAuditoria = new HBox(4, quitarAuditoria, agregarAuditoria);
     private final HBox controlesResolucion = new HBox(4, quitarResolucion, agregarResolucion);
-    private final HBox controlesNotificacion = new HBox(4, quitarNotificacion, agregarNotificacion);
     private final Button restablecer = new Button("Restablecer");
     private final Button guardar = new Button("Guardar");
     private final Button aplicar = new Button("Aplicar");
@@ -49,12 +46,10 @@ public final class ExpedientePane extends BorderPane {
         quitarAuditoria.setTooltip(new Tooltip("Quitar la última auditoría"));
         agregarResolucion.setTooltip(new Tooltip("Agregar otra resolución"));
         quitarResolucion.setTooltip(new Tooltip("Quitar la última resolución"));
-        agregarNotificacion.setTooltip(new Tooltip("Agregar otra notificación"));
-        quitarNotificacion.setTooltip(new Tooltip("Quitar la última notificación"));
-        for (Button boton : new Button[]{agregarAuditoria, agregarResolucion, agregarNotificacion}) {
+        for (Button boton : new Button[]{agregarAuditoria, agregarResolucion}) {
             boton.setStyle("-fx-font-weight: bold; -fx-text-fill: #16833b;");
         }
-        for (Button boton : new Button[]{quitarAuditoria, quitarResolucion, quitarNotificacion}) {
+        for (Button boton : new Button[]{quitarAuditoria, quitarResolucion}) {
             boton.setStyle("-fx-font-weight: bold; -fx-text-fill: #b00020;");
         }
 
@@ -66,11 +61,6 @@ public final class ExpedientePane extends BorderPane {
                 modelo.getCantidadResoluciones() + 1, modelo.getCantidadNotificaciones()));
         quitarResolucion.setOnAction(e -> reconstruir(modelo.getCantidadAuditorias(),
                 modelo.getCantidadResoluciones() - 1, modelo.getCantidadNotificaciones()));
-        agregarNotificacion.setOnAction(e -> reconstruir(modelo.getCantidadAuditorias(),
-                modelo.getCantidadResoluciones(), modelo.getCantidadNotificaciones() + 1));
-        quitarNotificacion.setOnAction(e -> reconstruir(modelo.getCantidadAuditorias(),
-                modelo.getCantidadResoluciones(), modelo.getCantidadNotificaciones() - 1));
-
         guardar.setOnAction(e -> {
             modelo.getForm().persist();
             Map<String, String> valores = modelo.getValores();
@@ -98,13 +88,9 @@ public final class ExpedientePane extends BorderPane {
         quitarAuditoria.setDisable(!modelo.puedeQuitarAuditoria());
         agregarResolucion.setDisable(!modelo.puedeAgregarResolucion());
         quitarResolucion.setDisable(!modelo.puedeQuitarResolucion());
-        agregarNotificacion.setDisable(!modelo.puedeAgregarNotificacion());
-        quitarNotificacion.setDisable(!modelo.puedeQuitarNotificacion());
-
         for (Field<?> campo : modelo.getForm().getFields()) {
             if (modelo.getClaveUltimaAuditoria().equals(campo.getID())) campo.labelDescription(controlesAuditoria);
             if (modelo.getClaveUltimaResolucion().equals(campo.getID())) campo.labelDescription(controlesResolucion);
-            if (modelo.getClaveUltimaNotificacion().equals(campo.getID())) campo.labelDescription(controlesNotificacion);
         }
         FormRenderer renderer = new FormRenderer(modelo.getForm());
         scroll.setContent(renderer);
@@ -118,8 +104,7 @@ public final class ExpedientePane extends BorderPane {
         guardar.disableProperty().bind(modelo.getForm().persistableProperty().not());
         restablecer.disableProperty().unbind();
         boolean filasAgregadas = modelo.getCantidadAuditorias() > 1
-                || modelo.getCantidadResoluciones() > 1
-                || modelo.getCantidadNotificaciones() > 1;
+                || modelo.getCantidadResoluciones() > 1;
         if (filasAgregadas) {
             restablecer.setDisable(false);
         } else {
@@ -130,7 +115,7 @@ public final class ExpedientePane extends BorderPane {
     /** Vuelve a una fila por sección y a los últimos valores guardados. */
     private void restablecer() {
         modelo = new ExpedienteModel(guardado, modelo.getAnioEvento(),
-                modelo.getActividadesDisponibles(), 1, 1, 1);
+                modelo.getActividadesDisponibles(), 1, 1, modelo.getCantidadNotificaciones());
         renderizar();
     }
 

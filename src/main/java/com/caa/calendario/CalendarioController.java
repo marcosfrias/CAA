@@ -430,15 +430,13 @@ public final class CalendarioController {
                         .getOrDefault(CaaApp.PROPIEDAD_ACTIVIDAD, formulario.getOrDefault("actividad", "")));
                 String fecha = entrada.getInterval().getStartDateTime().toLocalDate()
                         .format(DateTimeFormatter.ofPattern("dd/MM/yyyy"));
+                Notificacion notificacion = buscarNotificacionDe(entrada);
                 boolean esNotificacion = entrada.getTitle() != null
-                        && entrada.getTitle().toLowerCase(Locale.ROOT).startsWith("notificación caa");
+                        && ImportadorExcel.normalizar(entrada.getTitle()).startsWith("NOTIFICACION");
                 String fechaNotificacion = "";
-                if (esNotificacion) {
-                    Notificacion notificacion = buscarNotificacionDe(entrada);
-                    if (notificacion != null && notificacion.getFechaLimite() != null) {
-                        fechaNotificacion = notificacion.getFechaLimite()
-                                .format(DateTimeFormatter.ofPattern("dd/MM/yyyy"));
-                    }
+                if (notificacion != null && notificacion.getFechaLimite() != null) {
+                    fechaNotificacion = notificacion.getFechaLimite()
+                            .format(DateTimeFormatter.ofPattern("dd/MM/yyyy"));
                 }
 
                 Map<String, String> registro = new LinkedHashMap<>();
@@ -446,7 +444,9 @@ public final class CalendarioController {
                 registro.put("actividad", actividad);
                 registro.put("fileNumber", formulario.getOrDefault("fileNumber", ""));
                 registro.put("email", formulario.getOrDefault("email", ""));
-                registro.put("domicilio", entrada.getLocation() == null ? "" : entrada.getLocation());
+                boolean certifico = Boolean.parseBoolean(formulario.getOrDefault("certifico1",
+                        formulario.getOrDefault("certifico", "false")));
+                registro.put("certifico", certifico ? "✓" : "✗");
                 registro.put("descripcion", formulario.getOrDefault("observations", ""));
                 registro.put("consultor", formulario.getOrDefault("auditoriaConsultor1", ""));
                 registro.put("fechaAuditoria", esNotificacion ? "" : fecha);
@@ -459,7 +459,7 @@ public final class CalendarioController {
                 registro.put("actividad", "");
                 registro.put("fileNumber", "");
                 registro.put("email", "");
-                registro.put("domicilio", "");
+                registro.put("certifico", "");
                 registro.put("descripcion", "");
                 registro.put("consultor", "");
                 registro.put("fechaAuditoria", "");
@@ -748,6 +748,7 @@ public final class CalendarioController {
         int anioEvento = entrada.getInterval().getStartDateTime().toLocalDate().getYear();
         Map<String, String> guardados = cargarFormulario(idFormulario);
         completarConEvento(guardados, entrada);
+        completarConNotificacion(guardados, buscarNotificacionDe(entradaBase(entrada)));
         guardados.put("diasDesdeUltimaAuditoria", diasDesdeUltimaAuditoria(entrada, entradas));
         ExpedienteModel modelo = new ExpedienteModel(guardados, anioEvento, nombresActividades());
         ExpedientePane formulario = new ExpedientePane(modelo, valores -> {
@@ -811,6 +812,35 @@ public final class CalendarioController {
         if (dato == null || dato.isBlank()) return;
         String actual = valores.get(clave);
         if (actual == null || actual.isBlank()) valores.put(clave, dato.trim());
+    }
+
+    /** Muestra en el expediente el plazo ya cargado en la notificación del evento. */
+    private static void completarConNotificacion(Map<String, String> valores, Notificacion notificacion) {
+        if (notificacion == null || notificacion.getFechaLimite() == null) {
+            valores.put("estadoNotificacion", "No hay notificaciones vigentes");
+            return;
+        }
+        String fecha = "Vence " + formatoFecha(notificacion.getFechaLimite());
+        boolean vigente = !notificacion.isAtendida()
+                && !notificacion.getFechaLimite().isBefore(LocalDate.now());
+        valores.put("estadoNotificacion", vigente ? "Vigente · " + fecha : "No hay notificaciones vigentes");
+
+        boolean yaRegistrada = false;
+        for (int i = 1; i <= 1000; i++) {
+            String clave = "notificacion" + i;
+            String texto = valores.getOrDefault(clave, "");
+            if (texto.startsWith("Vence ")) {
+                valores.put(clave, fecha);
+                yaRegistrada = true;
+                break;
+            }
+            if (texto.isBlank()) {
+                valores.put(clave, fecha);
+                yaRegistrada = true;
+                break;
+            }
+        }
+        if (!yaRegistrada) valores.put("notificacion1001", fecha);
     }
 
     /** Días entre la auditoría anterior de la misma empresa y la fecha de este evento. */
@@ -1158,6 +1188,20 @@ public final class CalendarioController {
 
     private void guardarResultadoNotificacion(Entry<?> entrada, Notificacion existente,
                                               DialogoNotificacion.Resultado resultado) {
+        if (resultado.isEliminarNotificacion()) {
+            Alert confirmar = new Alert(Alert.AlertType.CONFIRMATION,
+                    "Se eliminarán la notificación, su archivo adjunto y la fecha del expediente asociado.",
+                    ButtonType.OK, ButtonType.CANCEL);
+            confirmar.setTitle("Eliminar notificación");
+            confirmar.setHeaderText(null);
+            confirmar.initOwner(ventana);
+            if (confirmar.showAndWait().filter(tipo -> tipo == ButtonType.OK).isEmpty()) return;
+            eliminarNotificacionDe(entrada);
+            guardarEventos();
+            mostrarAlerta(Alert.AlertType.INFORMATION, "Notificación eliminada",
+                    "El expediente asociado se actualizó.");
+            return;
+        }
         try {
             Notificacion notificacion = existente != null ? existente : new Notificacion();
             if (resultado.isEliminarArchivo()) {
@@ -1176,6 +1220,14 @@ public final class CalendarioController {
             if (existente == null) {
                 notificaciones.add(notificacion);
                 entrada.getProperties().put(PROPIEDAD_NOTIFICACION, notificacion.getId());
+            }
+
+            Object idExpediente = entrada.getProperties().get(PROPIEDAD_EXPEDIENTE);
+            if (idExpediente instanceof String && !((String) idExpediente).isBlank()) {
+                String expedienteId = (String) idExpediente;
+                Map<String, String> valores = cargarFormulario(expedienteId);
+                completarConNotificacion(valores, notificacion);
+                guardarFormulario(expedienteId, valores);
             }
 
             guardarNotificaciones();
@@ -1253,8 +1305,10 @@ public final class CalendarioController {
 
     /** Elimina la notificación asociada a un evento (y su archivo). */
     private void eliminarNotificacionDe(Entry<?> entrada) {
+        if (entrada == null) return;
         Object id = entrada.getProperties().get(PROPIEDAD_NOTIFICACION);
         if (!(id instanceof String)) return;
+        Object idExpediente = entrada.getProperties().get(PROPIEDAD_EXPEDIENTE);
         boolean quitada = notificaciones.removeIf(notificacion -> {
             if (!notificacion.getId().equals(id)) return false;
             borrarCarpetaNotificacion(notificacion.getId());
@@ -1262,9 +1316,30 @@ public final class CalendarioController {
         });
         entrada.getProperties().remove(PROPIEDAD_NOTIFICACION);
         if (quitada) {
+            actualizarFormularioTrasEliminarNotificacion(idExpediente);
             guardarNotificaciones();
             actualizarEstadoNotificaciones();
         }
+    }
+
+    private void actualizarFormularioTrasEliminarNotificacion(Object idExpediente) {
+        if (!(idExpediente instanceof String) || ((String) idExpediente).isBlank()) return;
+        String expedienteId = (String) idExpediente;
+        Map<String, String> valores = cargarFormulario(expedienteId);
+        valores.replaceAll((clave, texto) -> clave.matches("notificacion\\d+")
+                && texto != null && texto.startsWith("Vence ") ? "" : texto);
+        valores.put("estadoNotificacion", "No hay notificaciones vigentes");
+
+        for (Entry<?> otra : entradas) {
+            if (otra.isRecurrence()) continue;
+            if (!expedienteId.equals(otra.getProperties().get(PROPIEDAD_EXPEDIENTE))) continue;
+            Notificacion restante = buscarNotificacionDe(otra);
+            if (restante != null && restante.getFechaLimite() != null) {
+                completarConNotificacion(valores, restante);
+                break;
+            }
+        }
+        guardarFormulario(expedienteId, valores);
     }
 
     /** Revisa los vencimientos y pone la campana roja si hay alguna notificación vencida. */

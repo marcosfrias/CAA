@@ -15,10 +15,8 @@ import javafx.beans.property.SimpleStringProperty;
 import javafx.beans.property.StringProperty;
 import javafx.geometry.Pos;
 import javafx.scene.control.CheckBox;
-import javafx.scene.control.Spinner;
-import javafx.scene.control.SpinnerValueFactory;
+import javafx.scene.control.DatePicker;
 import javafx.scene.layout.HBox;
-import javafx.scene.layout.Priority;
 
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -40,7 +38,7 @@ public final class ExpedienteModel {
             "company", "fileNumber", "email",
             "notaNumero", "notaLetra", "notaFecha", "notaTema",
             "notaRespuesta", "notaTipo", "respuestaFecha", "observations",
-            "diasDesdeUltimaAuditoria");
+            "diasDesdeUltimaAuditoria", "estadoNotificacion");
 
     private final Map<String, StringProperty> campos = new LinkedHashMap<>();
     private final Map<Integer, BooleanProperty> certificados = new LinkedHashMap<>();
@@ -99,7 +97,8 @@ public final class ExpedienteModel {
                     ? tomar(guardados, claveAuditor, "auditor" + adelante, "auditor" + atras, "auditor1")
                     : tomar(guardados, claveAuditor, "auditor" + adelante, "auditor" + atras)));
 
-            auditorias.add(campo(claveFecha, "Fecha auditoría").placeholder("DD/MM/AAAA")
+            auditorias.add(campo(claveFecha, "Fecha auditoría")
+                    .render(() -> new FechaControl(campos.get(claveFecha)))
                     .styleClass("fila-inicio"));
             auditorias.add(campo(claveConsultor, "Consultor"));
             auditorias.add(campo(claveAuditor, "Auditor"));
@@ -133,8 +132,9 @@ public final class ExpedienteModel {
 
             StringProperty anioPropiedad = campos.get(claveAnio);
             BooleanProperty certificado = certificados.get(fila);
+            StringProperty fechaPropiedad = campos.get(clave);
             StringField resolucion = campo(clave, "Resolución periodo")
-                    .render(() -> new ResolucionControl(anioPropiedad, certificado));
+                    .render(() -> new ResolucionControl(fechaPropiedad, anioPropiedad, certificado));
             if (fila > 1) resolucion.styleClass("fila-inicio");
             resoluciones.add(resolucion);
         }
@@ -146,10 +146,8 @@ public final class ExpedienteModel {
             String clave = "notificacion" + fila;
             campos.put(clave, new SimpleStringProperty(tomar(guardados, clave,
                     "notificacion" + atras, "notificaciones" + atras)));
-
-            notificaciones.add(campo(clave, "Notificaciones").multiline(true)
-                    .styleClass("fila-inicio"));
         }
+        notificaciones.add(campo("estadoNotificacion", "Estado de notificaciones").editable(false));
 
         List<Element> registros = new ArrayList<>();
         registros.addAll(resoluciones);
@@ -326,25 +324,44 @@ public final class ExpedienteModel {
         return r;
     }
 
-    /** Selector compacto de año: se puede escribir o subir/bajar con las flechas. */
-    private static Spinner<Integer> spinnerAnio(StringProperty propiedad) {
-        Spinner<Integer> spinner = new Spinner<>();
-        SpinnerValueFactory.IntegerSpinnerValueFactory fabrica =
-                new SpinnerValueFactory.IntegerSpinnerValueFactory(1900, 2200,
-                        numero(propiedad.get(), LocalDate.now().getYear()));
-        spinner.setValueFactory(fabrica);
-        spinner.setEditable(true);
-        spinner.setPrefWidth(105);
-        spinner.getStyleClass().add("anio-spinner");
-        fabrica.valueProperty().addListener((obs, viejo, nuevo) -> {
-            if (nuevo != null) propiedad.set(String.valueOf(nuevo));
-        });
-        spinner.getEditor().textProperty().addListener((obs, viejo, nuevo) -> {
-            if (nuevo == null || !nuevo.matches("\\d{4}")) return;
-            int valor = Integer.parseInt(nuevo);
-            if (fabrica.getValue() == null || fabrica.getValue() != valor) fabrica.setValue(valor);
-        });
-        return spinner;
+    /** Selector de fecha editable con calendario y formato visible d/M/yyyy. */
+    private static final class FechaControl extends SimpleTextControl {
+        private final DatePicker fecha;
+
+        private FechaControl(StringProperty propiedad) {
+            fecha = new DatePicker(parsearFecha(propiedad.get()));
+            fecha.setEditable(true);
+            fecha.setPromptText("d/M/yyyy");
+            fecha.setPrefWidth(170);
+            fecha.setConverter(new javafx.util.StringConverter<>() {
+                @Override public String toString(LocalDate date) {
+                    return date == null ? "" : date.getDayOfMonth() + "/" + date.getMonthValue() + "/" + date.getYear();
+                }
+                @Override public LocalDate fromString(String text) { return parsearFecha(text); }
+            });
+            fecha.valueProperty().addListener((obs, antes, nueva) -> {
+                if (nueva != null) propiedad.set(nueva.getDayOfMonth() + "/" + nueva.getMonthValue() + "/" + nueva.getYear());
+            });
+            propiedad.addListener((obs, antes, nuevo) -> fecha.setValue(parsearFecha(nuevo)));
+        }
+
+        @Override public void layoutParts() {
+            super.layoutParts();
+            getChildren().remove(stack);
+            add(fecha, 2, 0, Math.max(1, field.getSpan() - 2), 1);
+        }
+    }
+
+    private static LocalDate parsearFecha(String texto) {
+        if (texto == null || texto.isBlank()) return null;
+        for (java.time.format.DateTimeFormatter formato : List.of(
+                java.time.format.DateTimeFormatter.ofPattern("d/M/uuuu"),
+                java.time.format.DateTimeFormatter.ofPattern("dd/MM/uuuu"),
+                java.time.format.DateTimeFormatter.ISO_LOCAL_DATE)) {
+            try { return LocalDate.parse(texto.trim(), formato); }
+            catch (java.time.DateTimeException ignorada) { /* probar siguiente formato */ }
+        }
+        return null;
     }
 
     /** Selector de actividad con el mismo texto inicial que el selector del evento. */
@@ -356,13 +373,29 @@ public final class ExpedienteModel {
         }
     }
 
-    /** Campo de resolución con año compacto y la casilla "Certificó" en el mismo renglón. */
+    /** Fecha de resolución y casilla "Certificó" en el mismo renglón. */
     private static final class ResolucionControl extends SimpleTextControl {
-        private final Spinner<Integer> anio;
+        private final DatePicker fecha;
         private final CheckBox certificado;
 
-        private ResolucionControl(StringProperty anioPropiedad, BooleanProperty propiedad) {
-            anio = spinnerAnio(anioPropiedad);
+        private ResolucionControl(StringProperty fechaPropiedad, StringProperty anioPropiedad,
+                                  BooleanProperty propiedad) {
+            fecha = new DatePicker(parsearFecha(fechaPropiedad.get()));
+            fecha.setEditable(true);
+            fecha.setPromptText("d/M/yyyy");
+            fecha.setPrefWidth(170);
+            fecha.setConverter(new javafx.util.StringConverter<>() {
+                @Override public String toString(LocalDate date) {
+                    return date == null ? "" : date.getDayOfMonth() + "/" + date.getMonthValue() + "/" + date.getYear();
+                }
+                @Override public LocalDate fromString(String text) { return parsearFecha(text); }
+            });
+            fecha.valueProperty().addListener((obs, antes, nueva) -> {
+                if (nueva == null) return;
+                fechaPropiedad.set(nueva.getDayOfMonth() + "/" + nueva.getMonthValue() + "/" + nueva.getYear());
+                anioPropiedad.set(String.valueOf(nueva.getYear()));
+            });
+            fechaPropiedad.addListener((obs, antes, nuevo) -> fecha.setValue(parsearFecha(nuevo)));
             certificado = new CheckBox("Certificó");
             certificado.selectedProperty().bindBidirectional(propiedad);
         }
@@ -370,8 +403,7 @@ public final class ExpedienteModel {
         @Override
         public void layoutParts() {
             super.layoutParts();
-            HBox fila = new HBox(8, anio, stack, certificado);
-            HBox.setHgrow(stack, Priority.ALWAYS);
+            HBox fila = new HBox(8, fecha, certificado);
             fila.setAlignment(Pos.CENTER_LEFT);
             getChildren().remove(stack);
             add(fila, 2, 0, Math.max(1, field.getSpan() - 2), 1);

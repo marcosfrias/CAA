@@ -8,6 +8,7 @@ import javafx.geometry.Pos;
 import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
 import javafx.scene.control.ButtonType;
+import javafx.scene.control.ButtonBar;
 import javafx.scene.control.DatePicker;
 import javafx.scene.control.Dialog;
 import javafx.scene.control.Label;
@@ -44,13 +45,15 @@ public final class DialogoNotificacion extends Dialog<DialogoNotificacion.Result
         private final LocalDate fechaLimite;
         private final String descripcion;
         private final boolean eliminarArchivo;
+        private final boolean eliminarNotificacion;
 
         public Resultado(Path archivo, LocalDate fechaLimite, String descripcion,
-                         boolean eliminarArchivo) {
+                         boolean eliminarArchivo, boolean eliminarNotificacion) {
             this.archivo = archivo;
             this.fechaLimite = fechaLimite;
             this.descripcion = descripcion;
             this.eliminarArchivo = eliminarArchivo;
+            this.eliminarNotificacion = eliminarNotificacion;
         }
 
         /** Archivo nuevo elegido, o {@code null} si no se reemplaza el actual. */
@@ -61,6 +64,8 @@ public final class DialogoNotificacion extends Dialog<DialogoNotificacion.Result
         public boolean isEliminarArchivo() {
             return eliminarArchivo;
         }
+
+        public boolean isEliminarNotificacion() { return eliminarNotificacion; }
 
         public LocalDate getFechaLimite() {
             return fechaLimite;
@@ -81,6 +86,8 @@ public final class DialogoNotificacion extends Dialog<DialogoNotificacion.Result
     private final DatePicker fechaLimite = new DatePicker(LocalDate.now().plusDays(30));
     private final TextField detalle = new TextField();
     private final boolean editando;
+    private final ButtonType botonEliminarNotificacion =
+            new ButtonType("Eliminar notificación", ButtonBar.ButtonData.OTHER);
 
     private boolean sincronizando = false;
     private boolean archivoEliminado = false;
@@ -93,6 +100,7 @@ public final class DialogoNotificacion extends Dialog<DialogoNotificacion.Result
         if (owner != null) initOwner(owner);
         initModality(Modality.APPLICATION_MODAL);
         getDialogPane().getButtonTypes().addAll(ButtonType.OK, ButtonType.CANCEL);
+        if (editando) getDialogPane().getButtonTypes().add(1, botonEliminarNotificacion);
 
         if (editando) {
             if (existente.getFechaLimite() != null) {
@@ -167,6 +175,9 @@ public final class DialogoNotificacion extends Dialog<DialogoNotificacion.Result
                 fechaLimite.valueProperty(), archivoSeleccionado));
 
         setResultConverter(boton -> {
+            if (boton == botonEliminarNotificacion) {
+                return new Resultado(null, null, "", false, true);
+            }
             if (boton != ButtonType.OK) return null;
             // Si el usuario escribió los días sin presionar Enter, los confirmamos.
             try {
@@ -175,7 +186,7 @@ public final class DialogoNotificacion extends Dialog<DialogoNotificacion.Result
                 // Si el texto no es un número, se conserva la fecha elegida.
             }
             return new Resultado(archivoSeleccionado.get(), fechaLimite.getValue(),
-                    detalle.getText() == null ? "" : detalle.getText().trim(), archivoEliminado);
+                    detalle.getText() == null ? "" : detalle.getText().trim(), archivoEliminado, false);
         });
 
         setOnShown(evento -> {
