@@ -21,7 +21,7 @@
         <app.description>Gestión de auditorías ambientales y expedientes</app.description>
         <app.icon>${project.basedir}/src/main/resources/com/caa/app/icon.png</app.icon>
         <app.windowsIcon>${project.basedir}/src/main/resources/com/caa/app/icon.ico</app.windowsIcon>
-        <app.mainClass>com.caa.app/com.caa.app.CalendarApp</app.mainClass>
+        <app.mainClass>com.caa.app/com.caa.app.CaaApp</app.mainClass>
         <calendarfx.version>11.12.7</calendarfx.version>
     </properties>
 
@@ -50,11 +50,6 @@
             <groupId>org.openjfx</groupId>
             <artifactId>javafx-fxml</artifactId>
             <version>19</version>
-        </dependency>
-        <dependency>
-            <groupId>com.pixelduke</groupId>
-            <artifactId>fxribbon</artifactId>
-            <version>1.2.2</version>
         </dependency>
         <dependency>
             <groupId>org.kordamp.ikonli</groupId>

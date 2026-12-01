@@ -1,11 +1,9 @@
 package com.caa.documentos;
 
-import com.caa.app.Almacenamiento;
 
 import javafx.beans.property.SimpleStringProperty;
 import javafx.beans.property.StringProperty;
 import javafx.fxml.FXML;
-import javafx.geometry.Orientation;
 import javafx.geometry.Pos;
 import javafx.geometry.Side;
 import javafx.scene.canvas.Canvas;
@@ -17,7 +15,6 @@ import javafx.scene.control.Slider;
 import javafx.scene.control.ContextMenu;
 import javafx.scene.control.ChoiceDialog;
 import javafx.scene.control.ListView;
-import javafx.scene.control.Separator;
 import javafx.scene.control.TextArea;
 import javafx.scene.control.TextInputDialog;
 import javafx.scene.control.TreeItem;
@@ -27,15 +24,12 @@ import javafx.scene.control.Tab;
 import javafx.scene.control.TabPane;
 import javafx.scene.control.Button;
 import javafx.scene.control.MenuItem;
+import javafx.scene.control.SeparatorMenuItem;
 import javafx.scene.Node;
 import javafx.scene.paint.Color;
-import javafx.scene.control.CheckBox;
-import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
-import javafx.scene.control.ContentDisplay;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
-import javafx.scene.layout.Region;
 import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.VBox;
 import javafx.scene.layout.StackPane;
@@ -45,13 +39,11 @@ import javafx.scene.image.PixelReader;
 import javafx.scene.image.WritableImage;
 import javafx.scene.shape.StrokeLineCap;
 import javafx.scene.shape.StrokeLineJoin;
-import javafx.scene.text.Font;
 import javafx.stage.FileChooser;
 import javafx.stage.Modality;
 import javafx.stage.Stage;
 import javafx.stage.Window;
 
-import com.pixelduke.control.ribbon.RibbonGroup;
 import org.kordamp.ikonli.javafx.FontIcon;
 
 import java.awt.Graphics2D;
@@ -69,9 +61,9 @@ import java.util.List;
 import java.util.Map;
 import javax.imageio.ImageIO;
 
-public class TempController {
+public class DocumentosController {
 
-    private Data data;
+    private DocumentosDatos data;
     private String idExpediente;
     private Runnable accionAbrirFormulario;
     private DisposicionImagenes disposicionImagenes = DisposicionImagenes.PREDETERMINADA;
@@ -111,7 +103,7 @@ public class TempController {
     private boolean actualizandoFirma;
 
     @FXML
-    private HBox barraHerramientas;
+    private BarraExpedienteController barraController;
 
     @FXML
     private Label estado;
@@ -125,6 +117,11 @@ public class TempController {
 
     public void vincularAbrirFormulario(Runnable accion) {
         accionAbrirFormulario = accion;
+    }
+
+    /** Ancho que necesita la barra para mostrarse completa, con etiquetas. */
+    public double anchoPreferidoBarra() {
+        return barraController == null ? 0 : barraController.anchoPreferidoExtendido();
     }
 
     public void generarInformeFormulario(Map<String, String> valores) {
@@ -260,9 +257,6 @@ public class TempController {
 
     @FXML
     public void initialize() {
-        barraHerramientas.setMaxWidth(Double.MAX_VALUE);
-        barraHerramientas.getStylesheets().add(
-                com.pixelduke.control.Ribbon.class.getResource("fxribbon.css").toExternalForm());
         contenido.setDisable(true);
         contenido.textProperty().addListener((obs, anterior, texto) -> ajustarAlturaContenido(texto));
         HBox.setHgrow(anchoFirma, Priority.ALWAYS);
@@ -327,18 +321,18 @@ public class TempController {
             if (evento.getClickCount() == 2) abrirAdjuntoSeleccionado();
         });
 
-        armarRibbon();
+        barraController.vincular(this);
     }
 
     public void cargarExpediente(String idExpediente) {
         this.idExpediente = idExpediente;
         excelParaTabla = null;
-        data = new Data(idExpediente);
+        data = new DocumentosDatos(idExpediente);
         menuList.getItems().clear();
         contenido.clear();
         contenido.setDisable(true);
         boolean datosMigrados = false;
-        for (Data.Item item : data.cargarElementos()) {
+        for (DocumentosDatos.Item item : data.cargarElementos()) {
             Elemento elemento = new Elemento(item.getNombre());
             elemento.textoProperty().set(item.getTexto());
             elemento.getImagenes().addAll(item.getImagenes());
@@ -358,7 +352,7 @@ public class TempController {
     }
 
     // ------------------------------------------------------------------
-    // Ribbon
+    // Utilidades de la vista
     // ------------------------------------------------------------------
 
     private FontIcon icono(String codigo, int tamano, String color) {
@@ -368,161 +362,43 @@ public class TempController {
         return fi;
     }
 
-    private Button botonGrande(String texto, String codigoIcono, String color, Runnable accion) {
-        Button b = new Button(texto, icono(codigoIcono, 32, color));
-        b.setContentDisplay(ContentDisplay.TOP);
-        b.setFocusTraversable(false);
-        if (accion != null) {
-            b.setOnAction(e -> accion.run());
-        }
-        return b;
+    // ------------------------------------------------------------------
+    // Acciones
+    // ------------------------------------------------------------------
+
+    void abrirFormulario() {
+        if (accionAbrirFormulario != null) accionAbrirFormulario.run();
     }
 
-    private void armarRibbon() {
+    void aplicarTipografia(Integer tamano, String fuente) {
+        if (tamano == null) return;
+        String familia = (fuente == null || fuente.isBlank()) ? "System" : fuente;
+        contenido.setStyle("-fx-padding: 8; -fx-font-size: " + tamano
+                + "px; -fx-font-family: \"" + familia + "\";");
+    }
 
-        RibbonGroup grupoArchivo = new RibbonGroup();
-        grupoArchivo.setTitle("Archivo");
-        Separator separadorExportar = new Separator(Orientation.VERTICAL);
-        grupoArchivo.getNodes().addAll(
-                botonGrande("Abrir", "fas-folder-open", "#f5a623", this::onAbrir),
-                botonGrande("Expediente", "fas-file-alt", "#5aa9e6", this::abrirFormulario),
-                botonGrande("Guardar", "fas-save", "#2a7de1", this::guardarManual),
-                separadorExportar,
-                botonGrande("Exportar", "fas-file-export", "#2a7de1",
-                        () -> exportar(pestanas.getScene().getWindow()))
-        );
+    void aplicarAjusteLinea(boolean ajustar) {
+        contenido.setWrapText(ajustar);
+    }
 
-        // --- Grupo Elementos: botones grandes con ícono ---
-        RibbonGroup grupoElementos = new RibbonGroup();
-        grupoElementos.setTitle("Elementos");
-        grupoElementos.getNodes().add(botonGrande("Eliminar", "fas-trash", "#808080", this::onEliminar));
+    void deshacerContenido() {
+        contenido.undo();
+    }
 
-        // --- Grupo Texto: controles en filas ---
-        ComboBox<Integer> tamano = new ComboBox<>();
-        tamano.getItems().addAll(10, 12, 14, 16, 18, 24);
-        tamano.setValue(12);
-        tamano.setPrefWidth(72);
-        ComboBox<String> tipoLetra = new ComboBox<>();
-        tipoLetra.getItems().setAll(Font.getFamilies());
-        tipoLetra.setValue("System");
-        tipoLetra.setPrefWidth(160);
-        tipoLetra.setMinWidth(110);
-        tipoLetra.setMaxWidth(Double.MAX_VALUE);
-        Runnable actualizarTipografia = () -> contenido.setStyle(
-                "-fx-padding: 8; -fx-font-size: " + tamano.getValue()
-                        + "px; -fx-font-family: \"" + tipoLetra.getValue() + "\";");
-        actualizarTipografia.run();
-        tamano.valueProperty().addListener((obs, anterior, nuevo) -> actualizarTipografia.run());
-        tipoLetra.valueProperty().addListener((obs, anterior, nuevo) -> actualizarTipografia.run());
+    void rehacerContenido() {
+        contenido.redo();
+    }
 
-        CheckBox ajuste = new CheckBox("Ajuste de línea");
-        ajuste.setSelected(true);
-        contenido.wrapTextProperty().bind(ajuste.selectedProperty());
-
-        HBox formato = new HBox(10, new Label("Tamaño:"), tamano, new Label("Fuente:"), tipoLetra);
-        formato.setAlignment(Pos.CENTER_LEFT);
-        HBox.setHgrow(tipoLetra, Priority.ALWAYS);
-        HBox edicion = new HBox(12, ajuste,
-                botonPequeno("Deshacer", "fas-undo", "#2a7de1", () -> contenido.undo()),
-                botonPequeno("Rehacer", "fas-redo", "#2a7de1", () -> contenido.redo()));
-        edicion.setAlignment(Pos.CENTER_LEFT);
-        VBox filas = new VBox(10, formato, edicion);
-        filas.setAlignment(Pos.CENTER_LEFT);
-        filas.setMinWidth(0);
-        filas.setMaxWidth(Double.MAX_VALUE);
-
-        RibbonGroup grupoTexto = new RibbonGroup();
-        grupoTexto.setTitle("Texto");
-        grupoTexto.getNodes().add(filas);
-
-        // --- Grupo Imágenes ---
-        RibbonGroup grupoImagenes = new RibbonGroup();
-        grupoImagenes.setTitle("Imágen");
-        Button botonImagen = botonGrande("Imágen", "fas-image", "#2a7de1", this::onImagenes);
-        Button botonFlechaImagen = new Button(null, icono("fas-chevron-down", 10, "#2a7de1"));
-        botonFlechaImagen.setContentDisplay(ContentDisplay.GRAPHIC_ONLY);
-        botonFlechaImagen.setFocusTraversable(false);
-        botonFlechaImagen.setTooltip(new javafx.scene.control.Tooltip("Opciones de imagen"));
+    void mostrarOpcionesImagen(Node ancla) {
         MenuItem disposicion = new MenuItem("Disposición de imágenes...");
         disposicion.setOnAction(evento ->
                 DialogoDisposicionImagenes.abrir(pestanas.getScene().getWindow(), disposicionImagenes,
                         opciones -> disposicionImagenes = opciones));
         ContextMenu menuImagen = new ContextMenu(disposicion);
-        botonFlechaImagen.setOnAction(evento ->
-                menuImagen.show(botonFlechaImagen, Side.BOTTOM, 0, 0));
-        HBox botonesImagen = new HBox(0, botonImagen, botonFlechaImagen);
-        botonesImagen.setAlignment(Pos.CENTER);
-        grupoImagenes.getNodes().add(botonesImagen);
-
-        RibbonGroup grupoTabla = new RibbonGroup();
-        grupoTabla.setTitle("Tabla");
-        grupoTabla.getNodes().add(botonGrande("Tabla", "fas-table", "#2a7de1", this::onTabla));
-
-        // --- Grupo Ayuda ---
-        RibbonGroup grupoAyuda = new RibbonGroup();
-        grupoAyuda.setTitle("Ayuda");
-        grupoAyuda.getNodes().add(
-                botonGrande("Ayuda", "fas-question-circle", "#2a7de1", this::onAyuda));
-
-        // --- Grupo Firmas ---
-        Button btnAgregarFirma = botonPequeno("Agregar", "fas-signature", "#2e9e4f", this::onAgregarFirma);
-        Button btnBorrarFirma = botonPequeno("Borrar", "fas-times-circle", "#d9534f", this::onBorrarFirma);
-        btnAgregarFirma.setMaxWidth(Double.MAX_VALUE);
-        btnBorrarFirma.setMaxWidth(Double.MAX_VALUE);
-        VBox columnaFirmas = new VBox(6, btnAgregarFirma, btnBorrarFirma);
-        columnaFirmas.setAlignment(Pos.CENTER);
-
-        RibbonGroup grupoFirmas = new RibbonGroup();
-        grupoFirmas.setTitle("Firmas");
-        grupoFirmas.getNodes().add(columnaFirmas);
-
-        // --- Barra de herramientas ---
-        barraHerramientas.getChildren().setAll(
-                grupoArchivo, grupoElementos, grupoTexto, grupoImagenes, grupoTabla, grupoFirmas, grupoAyuda);
-        HBox.setHgrow(grupoTexto, Priority.ALWAYS);
-        grupoTexto.setMaxWidth(Double.MAX_VALUE);
-        grupoTexto.skinProperty().addListener((obs, anterior, nueva) -> {
-            if (nueva == null) return;
-            Node contenidoTexto = grupoTexto.lookup(".ribbon-group-content");
-            if (contenidoTexto instanceof HBox) {
-                HBox.setHgrow(filas, Priority.ALWAYS);
-                Node columnaTexto = contenidoTexto.getParent();
-                if (columnaTexto instanceof Region) {
-                    Region columna = (Region) columnaTexto;
-                    columna.setMaxWidth(Double.MAX_VALUE);
-                    HBox.setHgrow(columna, Priority.ALWAYS);
-                }
-            }
-        });
-
+        menuImagen.show(ancla, Side.BOTTOM, 0, 0);
     }
 
-    // ------------------------------------------------------------------
-    // Acciones
-    // ------------------------------------------------------------------
-
-    private void abrirFormulario() {
-        accionAbrirFormulario.run();
-    }
-
-    private void onAyuda() {
-        Alert alerta = new Alert(Alert.AlertType.INFORMATION);
-        alerta.setTitle("Ayuda");
-        alerta.setHeaderText("Cómo usar el expediente");
-        alerta.setContentText(
-                "Seleccioná un expediente de la lista para editar su texto.\n"
-                        + "Abrí imágenes y después usá Imágen para insertarlas debajo del texto.\n"
-                        + "Abrí un libro de Excel y usá Tabla para insertarlo en el punto del texto donde está el cursor.\n"
-                        + "La flecha junto a Imágen permite elegir su disposición.\n"
-                        + "En Firmas podés subir una imagen, dibujar y ajustar su tamaño al pie.\n"
-                        + "Usá Formulario para completar los datos del evento; al guardar se agrega o actualiza el informe con el número de expediente.\n"
-                        + "Exportar permite descargar el elemento seleccionado.\n\n"
-                        + "Los datos se guardan en:\n" + Almacenamiento.carpetaDatos());
-        alerta.initOwner(pestanas.getScene().getWindow());
-        alerta.showAndWait();
-    }
-
-    private void onAgregarFirma() {
+    void onAgregarFirma() {
         Elemento elegido = menuList.getSelectionModel().getSelectedItem();
         if (data == null || elegido == null) {
             showWarning("Elegí un expediente antes de agregar una firma.");
@@ -678,7 +554,7 @@ public class TempController {
         estado.setText("Firma colocada al pie del documento");
     }
 
-    private void onBorrarFirma() {
+    void onBorrarFirma() {
         Elemento elegido = menuList.getSelectionModel().getSelectedItem();
         if (elegido == null || elegido.getFirma().isBlank()) return;
         Alert confirmacion = new Alert(Alert.AlertType.CONFIRMATION,
@@ -738,7 +614,7 @@ public class TempController {
         zonaFirma.setManaged(true);
     }
 
-    private void onImagenes() {
+    void onImagenes() {
         Elemento elegido = menuList.getSelectionModel().getSelectedItem();
         if (elegido == null) {
             showWarning("Elegí un elemento del expediente antes de insertar una imagen.");
@@ -765,7 +641,7 @@ public class TempController {
         });
     }
 
-    private void onAbrir() {
+    void onAbrir() {
         if (data == null) {
             showWarning("No hay un expediente cargado.");
             return;
@@ -812,7 +688,7 @@ public class TempController {
         return nombre.endsWith(".xlsx") || nombre.endsWith(".xlsm") || nombre.endsWith(".xls");
     }
 
-    private void onTabla() {
+    void onTabla() {
         Elemento elegido = menuList.getSelectionModel().getSelectedItem();
         if (elegido == null) {
             showWarning("Elegí un elemento del expediente antes de insertar una tabla.");
@@ -825,32 +701,83 @@ public class TempController {
         try {
             List<String> hojas = TablaExcel.hojas(excelParaTabla.toPath());
             if (hojas.isEmpty()) throw new IOException("El libro no tiene hojas.");
+            // Si el libro tiene una sola hoja, no tiene sentido preguntar
+            // "Hoja1": se inserta directamente.
+            if (hojas.size() == 1) {
+                insertarTabla(elegido, hojas.get(0));
+                return;
+            }
             ChoiceDialog<String> selector = new ChoiceDialog<>(hojas.get(0), hojas);
             selector.setTitle("Insertar tabla");
-            selector.setHeaderText("Elegí la hoja que querés insertar");
-            selector.setContentText("Hoja:");
+            selector.setHeaderText("Libro: " + excelParaTabla.getName());
+            selector.setContentText("Elegí la hoja a insertar:");
             selector.initOwner(pestanas.getScene().getWindow());
-            selector.showAndWait().ifPresent(hoja -> {
-                try {
-                    List<List<String>> celdas = TablaExcel.leer(excelParaTabla.toPath(), hoja);
-                    String tabla = TablaExcel.serializar(celdas);
-                    if (tabla.isBlank()) throw new IOException("La hoja no contiene datos.");
-                    elegido.getTablas().add(tabla);
-                    int cursor = contenido.getCaretPosition();
-                    String separador = cursor > 0 && !contenido.getText().substring(0, cursor).endsWith("\n")
-                            ? "\n" : "";
-                    String marcador = TablaExcel.marcador(elegido.getTablas().size(), hoja);
-                    contenido.insertText(cursor, separador + marcador + "\n");
-                    mostrarTablas(elegido);
-                    guardarDatos();
-                    contenido.requestFocus();
-                    estado.setText("Tabla insertada en el expediente: " + hoja);
-                } catch (IOException | RuntimeException e) {
-                    showWarning("No se pudo insertar la tabla: " + e.getMessage());
-                }
-            });
+            selector.showAndWait().ifPresent(hoja -> insertarTabla(elegido, hoja));
         } catch (IOException | RuntimeException e) {
             showWarning("No se pudo abrir el libro de Excel: " + e.getMessage());
+        }
+    }
+
+    /**
+     * Flecha debajo de Tabla: muestra cuántas tablas tiene cargadas el
+     * expediente y permite ubicar cada una en el texto.
+     */
+    void mostrarTablasCargadas(Node ancla) {
+        ContextMenu menu = new ContextMenu();
+        Elemento elegido = menuList.getSelectionModel().getSelectedItem();
+        int cantidad = elegido == null ? 0 : elegido.getTablas().size();
+
+        MenuItem titulo = new MenuItem(cantidad == 0
+                ? "No hay tablas cargadas"
+                : cantidad == 1 ? "1 tabla cargada" : cantidad + " tablas cargadas");
+        titulo.setDisable(true);
+        menu.getItems().add(titulo);
+
+        if (cantidad > 0) {
+            menu.getItems().add(new SeparatorMenuItem());
+            for (int i = 0; i < cantidad; i++) {
+                final int indice = i;
+                MenuItem item = new MenuItem("Ir a Tabla " + (i + 1));
+                item.setOnAction(evento -> ubicarTabla(elegido, indice));
+                menu.getItems().add(item);
+            }
+        }
+
+        menu.show(ancla, Side.BOTTOM, 0, 0);
+    }
+
+    /** Selecciona en el texto el marcador de la tabla indicada. */
+    private void ubicarTabla(Elemento elegido, int indice) {
+        if (elegido == null || indice < 0 || indice >= elegido.getTablas().size()) return;
+        java.util.regex.Matcher marcador = java.util.regex.Pattern
+                .compile("(?m)^\\[Tabla " + (indice + 1) + "(?::[^\\]]*)?\\][ \\t]*$")
+                .matcher(contenido.getText());
+        if (marcador.find()) {
+            contenido.selectRange(marcador.start(), marcador.end());
+            contenido.requestFocus();
+            estado.setText("Tabla " + (indice + 1) + " ubicada en el texto");
+        } else {
+            estado.setText("El marcador de la tabla " + (indice + 1) + " ya no está en el texto");
+        }
+    }
+
+    private void insertarTabla(Elemento elegido, String hoja) {
+        try {
+            List<List<String>> celdas = TablaExcel.leer(excelParaTabla.toPath(), hoja);
+            String tabla = TablaExcel.serializar(celdas);
+            if (tabla.isBlank()) throw new IOException("La hoja no contiene datos.");
+            elegido.getTablas().add(tabla);
+            int cursor = contenido.getCaretPosition();
+            String separador = cursor > 0 && !contenido.getText().substring(0, cursor).endsWith("\n")
+                    ? "\n" : "";
+            String marcador = TablaExcel.marcador(elegido.getTablas().size());
+            contenido.insertText(cursor, separador + marcador + "\n");
+            mostrarTablas(elegido);
+            guardarDatos();
+            contenido.requestFocus();
+            estado.setText("Tabla insertada en el expediente: " + hoja);
+        } catch (IOException | RuntimeException e) {
+            showWarning("No se pudo insertar la tabla: " + e.getMessage());
         }
     }
 
@@ -864,7 +791,7 @@ public class TempController {
                 migrado = true;
                 elemento.getTablas().add(TablaExcel.serializar(tabla));
                 if (texto.length() > 0 && texto.charAt(texto.length() - 1) != '\n') texto.append('\n');
-                texto.append(TablaExcel.marcador(elemento.getTablas().size(), "Importada")).append('\n');
+                texto.append(TablaExcel.marcador(elemento.getTablas().size())).append('\n');
                 while (i + 1 < lineas.size() && TablaExcel.esFila(lineas.get(i + 1))) i++;
             } else {
                 texto.append(lineas.get(i)).append('\n');
@@ -875,6 +802,9 @@ public class TempController {
     }
 
     private void mostrarTablas(Elemento elemento) {
+        if (barraController != null) {
+            barraController.actualizarCantidadTablas(elemento == null ? 0 : elemento.getTablas().size());
+        }
         tablasInsertadas.getChildren().clear();
         if (elemento == null || elemento.getTablas().isEmpty()) {
             tablasInsertadas.setVisible(false);
@@ -1126,16 +1056,6 @@ public class TempController {
         contenido.setPrefHeight(Math.max(58, Math.min(440, filas * 20 + 20)));
     }
 
-    private Button botonPequeno(String texto, String codigoIcono, String color, Runnable accion) {
-        Button boton = new Button(texto, icono(codigoIcono, 16, color));
-        boton.setContentDisplay(ContentDisplay.LEFT);
-        boton.setFocusTraversable(false);
-        if (accion != null) {
-            boton.setOnAction(evento -> accion.run());
-        }
-        return boton;
-    }
-
     public void exportar(Window owner) {
         Elemento elegido = menuList.getSelectionModel().getSelectedItem();
         if (elegido == null) {
@@ -1208,7 +1128,7 @@ public class TempController {
     }
 
     @FXML
-    private void onEliminar() {
+    void onEliminar() {
         if (data == null) {
             return;
         }
@@ -1228,16 +1148,16 @@ public class TempController {
         elemento.textoProperty().addListener((obs, anterior, actual) -> guardarDatos());
     }
 
-    private void guardarManual() {
+    void guardarManual() {
         guardarDatos();
         if (data != null) data.marcarGuardado();
     }
 
     private void guardarDatos() {
         if (data == null) return;
-        List<Data.Item> elementos = new ArrayList<>();
+        List<DocumentosDatos.Item> elementos = new ArrayList<>();
         for (Elemento elemento : menuList.getItems()) {
-            elementos.add(new Data.Item(elemento.getNombre(), elemento.textoProperty().get(),
+            elementos.add(new DocumentosDatos.Item(elemento.getNombre(), elemento.textoProperty().get(),
                     new ArrayList<>(elemento.getImagenes()), elemento.getFirma(),
                     elemento.getAnchoFirmaCm(), new ArrayList<>(elemento.getTablas())));
         }

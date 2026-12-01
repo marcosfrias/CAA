@@ -1,0 +1,500 @@
+/* ============================================================
+   Barra de herramientas del expediente
+   ============================================================ */
+
+.toolbar-scroll,
+.toolbar-scroll > .viewport,
+.toolbar-scroll > .corner {
+    -fx-background-color: #f7f8fa;
+}
+
+.toolbar-scroll {
+    -fx-background-insets: 0;
+    -fx-padding: 0;
+    -fx-border-color: transparent transparent #e2e6ea transparent;
+    -fx-border-width: 0 0 1 0;
+    -fx-focus-color: transparent;
+    -fx-faint-focus-color: transparent;
+}
+
+/* Barras de desplazamiento discretas: la horizontal aparece solo cuando
+   la ventana es tan angosta que la barra ya no entra completa. */
+.toolbar-scroll .scroll-bar:vertical,
+.toolbar-scroll .scroll-bar:horizontal {
+    -fx-background-color: transparent;
+    -fx-padding: 2;
+}
+
+.toolbar-scroll .scroll-bar:vertical {
+    -fx-pref-width: 10;
+}
+
+.toolbar-scroll .scroll-bar:horizontal {
+    -fx-pref-height: 10;
+}
+
+.toolbar-scroll .scroll-bar:vertical .track,
+.toolbar-scroll .scroll-bar:horizontal .track {
+    -fx-background-color: transparent;
+}
+
+.toolbar-scroll .scroll-bar:vertical .thumb,
+.toolbar-scroll .scroll-bar:horizontal .thumb {
+    -fx-background-color: #c6ccd4;
+    -fx-background-radius: 4;
+}
+
+.toolbar-scroll .scroll-bar:vertical .thumb:hover,
+.toolbar-scroll .scroll-bar:horizontal .thumb:hover {
+    -fx-background-color: #aeb6c0;
+}
+
+.toolbar-scroll .scroll-bar .increment-button,
+.toolbar-scroll .scroll-bar .decrement-button {
+    -fx-pref-height: 0;
+    -fx-padding: 0;
+    -fx-opacity: 0;
+}
+
+.toolbar-scroll .scroll-bar .increment-arrow,
+.toolbar-scroll .scroll-bar .decrement-arrow {
+    -fx-padding: 0;
+}
+
+/* ============================================================
+   Contenedor y secciones
+   ============================================================ */
+
+.toolbar-root {
+    -fx-alignment: top-left;
+    -fx-padding: 8 10 7 10;
+    -fx-spacing: 0;
+    -fx-background-color: #f7f8fa;
+}
+
+.toolbar-group {
+    -fx-alignment: top-center;
+    -fx-spacing: 2;
+    -fx-padding: 3 8 2 8;
+    -fx-border-color: transparent #e2e6ea transparent transparent;
+    -fx-border-width: 0 1 0 0;
+}
+
+/* La última sección no necesita separador */
+.signatures-group {
+    -fx-border-color: transparent;
+}
+
+/* Todas las secciones comparten altura para que los botones y los
+   nombres queden alineados en la misma línea base. */
+.group-content {
+    -fx-min-height: 80;
+    -fx-pref-height: 80;
+    -fx-max-height: 80;
+    -fx-alignment: center;
+}
+
+.group-caption {
+    -fx-max-width: Infinity;
+    -fx-alignment: center;
+    -fx-padding: 3 0 0 0;
+    -fx-font-size: 10px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #6b7280;
+}
+
+/* ============================================================
+   Botones con icono + etiqueta (verticales)
+   ============================================================ */
+
+.tool-button {
+    -fx-content-display: graphic-only;
+    -fx-alignment: center;
+    -fx-min-width: 68;
+    -fx-max-width: Infinity;
+    -fx-min-height: 70;
+    -fx-pref-height: 70;
+    -fx-max-height: 70;
+    -fx-background-color: transparent;
+    -fx-background-radius: 8;
+    -fx-padding: 6 3 6 3;
+    -fx-cursor: hand;
+}
+
+.tool-button:hover {
+    -fx-background-color: #e9edf2;
+}
+
+.tool-button:pressed {
+    -fx-background-color: #dde4ec;
+}
+
+.tool-button:focused {
+    -fx-background-color: #e8f0fe;
+}
+
+.tool-button:hover .toolbar-icon {
+    -fx-icon-color: #2f6fed;
+}
+
+.tool-button:hover .toolbar-label {
+    -fx-text-fill: #1f2937;
+}
+
+.toolbar-icon {
+    -fx-icon-size: 22;
+    -fx-icon-color: #4b5563;
+}
+
+.dropdown-icon {
+    -fx-icon-size: 11;
+    -fx-icon-color: #8a919a;
+}
+
+.toolbar-label {
+    -fx-font-size: 10px;
+    -fx-text-fill: #374151;
+    -fx-text-alignment: center;
+    -fx-alignment: center;
+}
+
+/* ============================================================
+   Botones apilados de la sección Firmas
+   ============================================================ */
+
+.signature-action-button {
+    -fx-content-display: graphic-only;
+    -fx-alignment: center-left;
+    -fx-min-width: 86;
+    -fx-pref-width: 86;
+    -fx-max-width: Infinity;
+    -fx-min-height: 30;
+    -fx-pref-height: 30;
+    -fx-max-height: 30;
+    -fx-background-color: transparent;
+    -fx-background-radius: 6;
+    -fx-padding: 3 7 3 7;
+    -fx-cursor: hand;
+}
+
+.signature-action-button:hover {
+    -fx-background-color: #e9edf2;
+}
+
+.signature-action-button:pressed {
+    -fx-background-color: #dde4ec;
+}
+
+.signature-action-button:focused {
+    -fx-background-color: #e8f0fe;
+}
+
+.signature-action-button:hover .small-toolbar-icon {
+    -fx-icon-color: #2f6fed;
+}
+
+.signature-action-button:hover .toolbar-label {
+    -fx-text-fill: #1f2937;
+}
+
+/* ============================================================
+   Sección Insertar (Imagen y Tabla): botón principal con la
+   flecha de opciones debajo, en la misma columna
+   ============================================================ */
+
+.insert-column {
+    -fx-min-width: 68;
+    -fx-pref-width: 68;
+    -fx-max-width: 68;
+    -fx-alignment: center;
+}
+
+.insert-tool-button {
+    -fx-content-display: graphic-only;
+    -fx-alignment: center;
+    -fx-min-width: 68;
+    -fx-pref-width: 68;
+    -fx-max-width: Infinity;
+    -fx-min-height: 52;
+    -fx-pref-height: 52;
+    -fx-max-height: 52;
+    -fx-background-color: transparent;
+    -fx-background-radius: 8;
+    -fx-padding: 4 3 4 3;
+    -fx-cursor: hand;
+}
+
+.insert-tool-button:hover {
+    -fx-background-color: #e9edf2;
+}
+
+.insert-tool-button:pressed {
+    -fx-background-color: #dde4ec;
+}
+
+.insert-tool-button:focused {
+    -fx-background-color: #e8f0fe;
+}
+
+.insert-tool-button:hover .toolbar-icon {
+    -fx-icon-color: #2f6fed;
+}
+
+.insert-tool-button:hover .toolbar-label {
+    -fx-text-fill: #1f2937;
+}
+
+.insert-options-button {
+    -fx-content-display: graphic-only;
+    -fx-alignment: center;
+    -fx-min-width: 68;
+    -fx-pref-width: 68;
+    -fx-max-width: 68;
+    -fx-min-height: 18;
+    -fx-pref-height: 18;
+    -fx-max-height: 18;
+    -fx-background-color: transparent;
+    -fx-background-radius: 4;
+    -fx-padding: 0 2 0 2;
+    -fx-cursor: hand;
+}
+
+.insert-options-button:hover {
+    -fx-background-color: #e9edf2;
+}
+
+.insert-options-button:pressed {
+    -fx-background-color: #dde4ec;
+}
+
+.insert-options-button:focused {
+    -fx-background-color: #e8f0fe;
+}
+
+/* Contador de tablas cargadas, junto a la flecha de Tabla */
+.table-count-badge {
+    -fx-font-size: 9px;
+    -fx-text-fill: #6b7785;
+    -fx-background-color: #e2e6ea;
+    -fx-background-radius: 7;
+    -fx-min-width: 14;
+    -fx-pref-width: 14;
+    -fx-max-width: 14;
+    -fx-min-height: 14;
+    -fx-pref-height: 14;
+    -fx-max-height: 14;
+    -fx-alignment: center;
+    -fx-padding: 0 2 0 2;
+}
+
+.table-count-badge.table-count-active {
+    -fx-background-color: #2f6fed;
+    -fx-text-fill: white;
+}
+
+/* ============================================================
+   Botones compactos (sección Archivo)
+   ============================================================ */
+
+.compact-tool-button {
+    -fx-content-display: graphic-only;
+    -fx-alignment: center-left;
+    -fx-min-width: 96;
+    -fx-pref-width: 100;
+    -fx-max-width: 100;
+    -fx-min-height: 34;
+    -fx-pref-height: 34;
+    -fx-max-height: 34;
+    -fx-background-color: transparent;
+    -fx-background-radius: 6;
+    -fx-padding: 3 8 3 8;
+    -fx-cursor: hand;
+}
+
+.compact-tool-button:hover {
+    -fx-background-color: #e9edf2;
+}
+
+.compact-tool-button:pressed {
+    -fx-background-color: #dde4ec;
+}
+
+.compact-tool-button:focused {
+    -fx-background-color: #e8f0fe;
+}
+
+.compact-tool-button:hover .compact-toolbar-icon {
+    -fx-icon-color: #2f6fed;
+}
+
+.compact-toolbar-icon {
+    -fx-icon-size: 16;
+    -fx-icon-color: #555b61;
+}
+
+.compact-toolbar-label {
+    -fx-font-size: 10px;
+    -fx-text-fill: #454a50;
+}
+
+/* ============================================================
+   Sección Texto
+   ============================================================ */
+
+.text-content {
+    -fx-pref-width: 276;
+    -fx-alignment: center-left;
+    -fx-spacing: 5;
+}
+
+.field-box {
+    -fx-spacing: 2;
+}
+
+.field-label {
+    -fx-font-size: 10px;
+    -fx-text-fill: #6b7280;
+}
+
+.toolbar-combo {
+    -fx-font-size: 11px;
+    -fx-min-height: 26;
+    -fx-pref-height: 26;
+    -fx-max-height: 26;
+    -fx-background-color: #ffffff;
+    -fx-background-radius: 6;
+    -fx-border-color: #d7dce2;
+    -fx-border-radius: 6;
+    -fx-padding: 0;
+}
+
+.toolbar-combo:hover {
+    -fx-border-color: #b9c1cb;
+}
+
+.toolbar-combo .list-cell {
+    -fx-padding: 3 6 3 6;
+    -fx-font-size: 11px;
+    -fx-background-color: transparent;
+    -fx-text-fill: #374151;
+}
+
+.toolbar-combo .arrow-button {
+    -fx-background-color: transparent;
+    -fx-padding: 0 7 0 2;
+}
+
+.toolbar-combo .arrow {
+    -fx-background-color: #6b7280;
+}
+
+.line-wrap-check {
+    -fx-font-size: 10px;
+    -fx-text-fill: #4b5563;
+    -fx-cursor: hand;
+}
+
+.text-action-button {
+    -fx-content-display: graphic-only;
+    -fx-background-color: transparent;
+    -fx-background-radius: 6;
+    -fx-padding: 4 5 4 5;
+    -fx-cursor: hand;
+}
+
+.text-action-button:hover {
+    -fx-background-color: #e9edf2;
+}
+
+.text-action-button:pressed {
+    -fx-background-color: #dde4ec;
+}
+
+.text-action-button:focused {
+    -fx-background-color: #e8f0fe;
+}
+
+.small-toolbar-icon {
+    -fx-icon-size: 14;
+    -fx-icon-color: #59616a;
+}
+
+.small-action-label {
+    -fx-font-size: 10px;
+    -fx-text-fill: #4f555b;
+}
+
+/* ============================================================
+   Modo compacto: cuando no caben las etiquetas, se muestran
+   solo los iconos. Las secciones (Archivo, Expediente, Texto,
+   Insertar, Firmas) conservan su nombre y su alineación, y la
+   barra permanece siempre en una sola fila.
+   ============================================================ */
+
+.toolbar-root.compact .toolbar-label,
+.toolbar-root.compact .compact-toolbar-label,
+.toolbar-root.compact .small-action-label {
+    -fx-min-width: 0;
+    -fx-pref-width: 0;
+    -fx-max-width: 0;
+    -fx-padding: 0;
+    -fx-opacity: 0;
+}
+
+/* Botones verticales (Expediente, Firmas) */
+.toolbar-root.compact .tool-button {
+    -fx-min-width: 34;
+    -fx-pref-width: 34;
+    -fx-max-width: 34;
+    -fx-padding: 6 2 6 2;
+}
+
+/* Las columnas Imagen y Tabla se estrechan, pero la flecha sigue debajo. */
+.toolbar-root.compact .insert-column {
+    -fx-min-width: 34;
+    -fx-pref-width: 34;
+    -fx-max-width: 34;
+}
+
+.toolbar-root.compact .insert-tool-button {
+    -fx-min-width: 34;
+    -fx-pref-width: 34;
+    -fx-max-width: 34;
+    -fx-padding: 4 2 4 2;
+}
+
+.toolbar-root.compact .insert-options-button {
+    -fx-min-width: 34;
+    -fx-pref-width: 34;
+    -fx-max-width: 34;
+    -fx-padding: 0 1 0 1;
+}
+
+/* Firmas: al ocultarse las etiquetas, los botones se estrechan. */
+.toolbar-root.compact .signature-action-button {
+    -fx-min-width: 34;
+    -fx-pref-width: 34;
+    -fx-max-width: 34;
+    -fx-padding: 3 4 3 4;
+    -fx-alignment: center;
+}
+
+/* Botones de la sección Archivo */
+.toolbar-root.compact .compact-tool-button {
+    -fx-min-width: 34;
+    -fx-pref-width: 34;
+    -fx-max-width: 34;
+    -fx-padding: 3 4 3 4;
+}
+
+/* Sección Texto: se mantienen los controles, sin las etiquetas
+   Deshacer/Rehacer, y se reduce el ancho reservado. */
+.toolbar-root.compact .text-content {
+    -fx-min-width: 190;
+    -fx-pref-width: 190;
+    -fx-max-width: 190;
+}
+
+.toolbar-root.compact .text-action-button {
+    -fx-padding: 4 3 4 3;
+}

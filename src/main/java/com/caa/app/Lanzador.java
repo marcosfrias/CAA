@@ -15,7 +15,7 @@ public final class Lanzador {
     }
 
     public static void main(String[] args) {
-        CalendarApp.fijarLocaleArgentina();
-        Application.launch(CalendarApp.class, args);
+        CaaApp.fijarLocaleArgentina();
+        Application.launch(CaaApp.class, args);
     }
 }

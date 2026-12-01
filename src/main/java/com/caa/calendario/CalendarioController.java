@@ -13,7 +13,17 @@
  *  See the License for the specific language governing permissions and
  *  limitations under the License.
  */
-package com.caa.app;
+package com.caa.calendario;
+
+import com.caa.app.CaaApp;
+
+import com.caa.expedientes.ExpedienteModel;
+import com.caa.expedientes.ExpedientePane;
+import com.caa.notificaciones.BotonNotificacion;
+import com.caa.notificaciones.DialogoNotificacion;
+import com.caa.notificaciones.Notificacion;
+import com.caa.importacion.ImportadorExcel;
+import com.caa.almacenamiento.Almacenamiento;
 
 import com.calendarfx.model.Calendar;
 import com.calendarfx.model.Calendar.Style;
@@ -27,13 +37,10 @@ import com.calendarfx.view.DateControl;
 import com.calendarfx.view.VirtualGrid;
 import com.calendarfx.view.Messages;
 import com.calendarfx.model.Interval;
-import com.caa.app.FormularioModel;
-import com.caa.app.FormularioPane;
 import fr.brouillard.oss.cssfx.CSSFX;
 import javafx.animation.KeyFrame;
 import javafx.animation.PauseTransition;
 import javafx.animation.Timeline;
-import javafx.application.Application;
 import javafx.application.Platform;
 import javafx.fxml.FXMLLoader;
 import javafx.geometry.Rectangle2D;
@@ -91,9 +98,9 @@ import java.util.Properties;
 import java.io.File;
 import java.time.format.DateTimeFormatter;
 
-public class CalendarApp extends Application {
+/** Coordina la vista principal de calendario y sus acciones. */
+public final class CalendarioController {
 
-    static final String PROPIEDAD_ACTIVIDAD = "actividad";
     private static final String PROPIEDAD_EXPEDIENTE = "expedienteId";
     private static final String PROPIEDAD_NOTIFICACION = "notificacionId";
     private static final String PROPIEDAD_LISTENER_TITULO_AUDITORIA = "listenerTituloAuditoria";
@@ -114,7 +121,7 @@ public class CalendarApp extends Application {
     // ("no se puede crear el evento") cuando todavía no hay industrias.
     private final Calendar calendarioAuxiliar = new Calendar("Sin industria");
     private final PauseTransition guardadoPendiente = new PauseTransition(Duration.millis(500));
-    private Datos datos;
+    private CalendarioDatos datos;
     private boolean cargando = false;
     private Stage ventana;
     private Stage ventanaFormsFx;
@@ -126,11 +133,9 @@ public class CalendarApp extends Application {
     private Entry<?> eventoCopiado;
     private Calendar calendarioEventoCopiado;
 
-    @Override
-    public void start(Stage stage) {
+    public void iniciar(Stage stage) {
         // CalendarFX resuelve textos y nombres de días al crear sus controles.
-        // Fijar el locale aquí también cubre los lanzamientos directos de esta clase.
-        fijarLocaleArgentina();
+        CaaApp.fijarLocaleArgentina();
         ventana = stage;
         try {
             Almacenamiento.inicializar();
@@ -148,7 +153,7 @@ public class CalendarApp extends Application {
 
         CalendarView calendarView = new CalendarView();
         calendarView.setZoneId(ZONA_ARGENTINA);
-        // La zona horaria de la aplicación se mantiene en Argentina; Datos ocupa
+        // La zona horaria de la aplicación se mantiene en Argentina; CalendarioDatos ocupa
         // el espacio del selector de zona con los filtros de visitas.
         calendarView.setEnableTimeZoneSupport(true);
         calendarView.setShowAddCalendarButton(false); // se reemplaza por nuestro botón
@@ -179,7 +184,7 @@ public class CalendarApp extends Application {
 
         botonNotificaciones = new BotonNotificacion();
         botonNotificaciones.setOnAction(evento -> abrirNotificacionesPendientes());
-        datos = new Datos(calendarView, grupos, actividades, entradas);
+        datos = new CalendarioDatos(calendarView, grupos, actividades, entradas);
         datos.setAccesorioFinal(botonNotificaciones);
         datos.instalar(root);
         actualizarEstadoNotificaciones();
@@ -204,7 +209,7 @@ public class CalendarApp extends Application {
 
     private static void aplicarIcono(Stage stage) {
         stage.getIcons().add(new Image(
-                CalendarApp.class.getResource("/com/caa/app/icon.png").toExternalForm()));
+                CaaApp.class.getResource("/com/caa/app/icon.png").toExternalForm()));
     }
 
     private static void dimensionarYCentrar(Stage stage, Window owner,
@@ -230,8 +235,7 @@ public class CalendarApp extends Application {
         return Screen.getPrimary().getVisualBounds();
     }
 
-    @Override
-    public void stop() {
+    public void cerrar() {
         if (controlNotificaciones != null) controlNotificaciones.stop();
         guardarIndustrias();
         guardarGrupo(actividades);
@@ -309,16 +313,18 @@ public class CalendarApp extends Application {
         ToggleButton boton = buscarBotonAgrupar(controles);
         if (boton == null) return;
         boolean seleccionOriginal = boton.isSelected();
-        boton.setTooltip(new Tooltip("Cargar datos o restablecer la aplicación"));
-        boton.setAccessibleText("Cargar datos o restablecer la aplicación");
+        boton.setTooltip(new Tooltip("Cargar o exportar datos, o restablecer la aplicación"));
+        boton.setAccessibleText("Cargar o exportar datos, o restablecer la aplicación");
         boton.setOnAction(evento -> {
             boton.setSelected(seleccionOriginal);
             javafx.scene.control.ContextMenu menu = new javafx.scene.control.ContextMenu();
             javafx.scene.control.MenuItem cargar = new javafx.scene.control.MenuItem("Cargar datos desde Excel");
             cargar.setOnAction(accion -> importarExcel());
+            javafx.scene.control.MenuItem exportar = new javafx.scene.control.MenuItem("Exportar como Excel");
+            exportar.setOnAction(accion -> exportarExcel());
             javafx.scene.control.MenuItem reiniciar = new javafx.scene.control.MenuItem("Eliminar todos los datos");
             reiniciar.setOnAction(accion -> confirmarRestablecimiento());
-            menu.getItems().setAll(cargar, reiniciar);
+            menu.getItems().setAll(cargar, exportar, reiniciar);
             menu.show(boton, javafx.geometry.Side.BOTTOM, 0, 0);
         });
     }
@@ -395,6 +401,82 @@ public class CalendarApp extends Application {
         if (confirmar.showAndWait().filter(tipo -> tipo == ButtonType.OK).isEmpty()) return;
 
         aplicarImportacion(resultado, archivo.toPath());
+    }
+
+    private void exportarExcel() {
+        FileChooser selector = new FileChooser();
+        selector.setTitle("Exportar datos como Excel");
+        selector.setInitialFileName("CAA_datos.xlsx");
+        selector.getExtensionFilters().add(new FileChooser.ExtensionFilter(
+                "Libro de Excel (.xlsx)", "*.xlsx"));
+        File archivo = selector.showSaveDialog(ventana);
+        if (archivo == null) return;
+
+        Path destino = archivo.toPath();
+        if (!archivo.getName().toLowerCase(Locale.ROOT).endsWith(".xlsx")) {
+            destino = Path.of(archivo.getAbsolutePath() + ".xlsx");
+        }
+
+        List<Map<String, String>> registros = new ArrayList<>();
+        for (Calendar industria : industrias.getCalendars()) {
+            boolean tieneEventos = false;
+            for (Entry<?> entrada : entradas) {
+                if (entrada.getCalendar() != industria || entrada.isRecurrence()) continue;
+                tieneEventos = true;
+                Object id = entrada.getProperties().get(PROPIEDAD_EXPEDIENTE);
+                Map<String, String> formulario = id instanceof String
+                        ? cargarFormulario((String) id) : Map.of();
+                String actividad = String.valueOf(entrada.getProperties()
+                        .getOrDefault(CaaApp.PROPIEDAD_ACTIVIDAD, formulario.getOrDefault("actividad", "")));
+                String fecha = entrada.getInterval().getStartDateTime().toLocalDate()
+                        .format(DateTimeFormatter.ofPattern("dd/MM/yyyy"));
+                boolean esNotificacion = entrada.getTitle() != null
+                        && entrada.getTitle().toLowerCase(Locale.ROOT).startsWith("notificación caa");
+                String fechaNotificacion = "";
+                if (esNotificacion) {
+                    Notificacion notificacion = buscarNotificacionDe(entrada);
+                    if (notificacion != null && notificacion.getFechaLimite() != null) {
+                        fechaNotificacion = notificacion.getFechaLimite()
+                                .format(DateTimeFormatter.ofPattern("dd/MM/yyyy"));
+                    }
+                }
+
+                Map<String, String> registro = new LinkedHashMap<>();
+                registro.put("company", formulario.getOrDefault("company", industria.getName()));
+                registro.put("actividad", actividad);
+                registro.put("fileNumber", formulario.getOrDefault("fileNumber", ""));
+                registro.put("email", formulario.getOrDefault("email", ""));
+                registro.put("domicilio", entrada.getLocation() == null ? "" : entrada.getLocation());
+                registro.put("descripcion", formulario.getOrDefault("observations", ""));
+                registro.put("consultor", formulario.getOrDefault("auditoriaConsultor1", ""));
+                registro.put("fechaAuditoria", esNotificacion ? "" : fecha);
+                registro.put("fechaNotificacion", fechaNotificacion);
+                registros.add(registro);
+            }
+            if (!tieneEventos) {
+                Map<String, String> registro = new LinkedHashMap<>();
+                registro.put("company", industria.getName());
+                registro.put("actividad", "");
+                registro.put("fileNumber", "");
+                registro.put("email", "");
+                registro.put("domicilio", "");
+                registro.put("descripcion", "");
+                registro.put("consultor", "");
+                registro.put("fechaAuditoria", "");
+                registro.put("fechaNotificacion", "");
+                registros.add(registro);
+            }
+        }
+
+        List<String> nombresActividades = new ArrayList<>();
+        for (Calendar actividad : actividades.getCalendars()) nombresActividades.add(actividad.getName());
+        try {
+            ExportadorCalendarioExcel.exportar(destino, registros, nombresActividades);
+            mostrarAlerta(Alert.AlertType.INFORMATION, "Exportación completada",
+                    "Se guardaron los datos en:\n" + destino);
+        } catch (IOException error) {
+            mostrarAlerta(Alert.AlertType.ERROR, "No se pudo exportar a Excel", error.getMessage());
+        }
     }
 
     private void confirmarRestablecimiento() {
@@ -508,7 +590,7 @@ public class CalendarApp extends Application {
                     entrada.setInterval(new Interval(inicio, inicio.plusHours(1), ZONA_ARGENTINA));
                     entrada.setLocation(registro.domicilio);
                     entrada.getProperties().put(PROPIEDAD_EXPEDIENTE, idExpediente);
-                    if (!actividad.isEmpty()) entrada.getProperties().put(PROPIEDAD_ACTIVIDAD, actividad);
+                    if (!actividad.isEmpty()) entrada.getProperties().put(CaaApp.PROPIEDAD_ACTIVIDAD, actividad);
                     calendarioEmpresa.addEntry(entrada);
                     entradas.add(entrada);
                     eventosNuevos++;
@@ -644,7 +726,7 @@ public class CalendarApp extends Application {
     }
 
     private void abrirFormsFxDemo(Entry<?> entrada, Window owner,
-                                  com.caa.documentos.TempController controladorExpediente) {
+                                  com.caa.documentos.DocumentosController controladorExpediente) {
         Object idActual = entrada.getProperties().get(PROPIEDAD_EXPEDIENTE);
         String idFormulario;
         if (idActual instanceof String && !((String) idActual).isBlank()) {
@@ -667,8 +749,8 @@ public class CalendarApp extends Application {
         Map<String, String> guardados = cargarFormulario(idFormulario);
         completarConEvento(guardados, entrada);
         guardados.put("diasDesdeUltimaAuditoria", diasDesdeUltimaAuditoria(entrada, entradas));
-        FormularioModel modelo = new FormularioModel(guardados, anioEvento, nombresActividades());
-        FormularioPane formulario = new FormularioPane(modelo, valores -> {
+        ExpedienteModel modelo = new ExpedienteModel(guardados, anioEvento, nombresActividades());
+        ExpedientePane formulario = new ExpedientePane(modelo, valores -> {
             guardarFormulario(idFormulario, valores);
             actualizarActividadEvento(entrada, valores.get("actividad"));
             controladorExpediente.generarInformeFormulario(valores);
@@ -698,9 +780,9 @@ public class CalendarApp extends Application {
 
     private void actualizarActividadEvento(Entry<?> entrada, String actividad) {
         if (actividad == null || actividad.isBlank()) {
-            entrada.getProperties().remove(PROPIEDAD_ACTIVIDAD);
+            entrada.getProperties().remove(CaaApp.PROPIEDAD_ACTIVIDAD);
         } else {
-            entrada.getProperties().put(PROPIEDAD_ACTIVIDAD, actividad.trim());
+            entrada.getProperties().put(CaaApp.PROPIEDAD_ACTIVIDAD, actividad.trim());
         }
         guardarEventos();
         if (datos != null) datos.refrescar();
@@ -715,7 +797,7 @@ public class CalendarApp extends Application {
         if (empresa == null || empresa.isBlank()) empresa = entrada.getTitle();
         ponerSiVacio(valores, "company", empresa);
 
-        Object actividad = entrada.getProperties().get(PROPIEDAD_ACTIVIDAD);
+        Object actividad = entrada.getProperties().get(CaaApp.PROPIEDAD_ACTIVIDAD);
         if (actividad instanceof String) ponerSiVacio(valores, "actividad", (String) actividad);
 
         if (!entrada.getTitle().startsWith("Notificación CAA")) {
@@ -1289,9 +1371,9 @@ public class CalendarApp extends Application {
 
         try {
             FXMLLoader cargador = new FXMLLoader(
-                    CalendarApp.class.getResource("/com/caa/documentos/temp-view.fxml"));
+                    CaaApp.class.getResource("/com/caa/documentos/temp-view.fxml"));
             Parent contenido = cargador.load();
-            com.caa.documentos.TempController controlador = cargador.getController();
+            com.caa.documentos.DocumentosController controlador = cargador.getController();
             controlador.cargarExpediente(idExpediente);
             Stage demo = new Stage();
             demo.initOwner(ventana);
@@ -1301,7 +1383,15 @@ public class CalendarApp extends Application {
             controlador.vincularTituloVentana(demo);
             controlador.vincularAbrirFormulario(() -> abrirFormsFxDemo(entrada, demo, controlador));
             demo.setScene(new Scene(contenido));
-            dimensionarYCentrar(demo, ventana, 920, 520);
+            // La barra decide su modo compacto según el ancho disponible. Para que
+            // el expediente abra mostrando iconos y etiquetas, partimos del ancho
+            // real que necesita la barra (más un margen) y dejamos que
+            // dimensionarYCentrar lo limite al tamaño de la pantalla.
+            contenido.applyCss();
+            contenido.layout();
+            double anchoBarra = controlador.anchoPreferidoBarra();
+            double anchoInicial = anchoBarra > 0 ? anchoBarra + 48 : 1020;
+            dimensionarYCentrar(demo, ventana, Math.max(920, anchoInicial), 560);
             demo.setOnHidden(evento -> {
                 ventanasExpediente.remove(idExpediente, demo);
             });
@@ -1416,8 +1506,8 @@ public class CalendarApp extends Application {
         copia.setInterval(entrada.getInterval());
         copia.setFullDay(false);
         copia.setLocation(entrada.getLocation());
-        Object actividad = entrada.getProperties().get(PROPIEDAD_ACTIVIDAD);
-        if (actividad != null) copia.getProperties().put(PROPIEDAD_ACTIVIDAD, actividad);
+        Object actividad = entrada.getProperties().get(CaaApp.PROPIEDAD_ACTIVIDAD);
+        if (actividad != null) copia.getProperties().put(CaaApp.PROPIEDAD_ACTIVIDAD, actividad);
         eventoCopiado = copia;
         calendarioEventoCopiado = entrada.getCalendar();
     }
@@ -1440,8 +1530,8 @@ public class CalendarApp extends Application {
         pegada.setInterval(intervalo);
         pegada.setFullDay(false);
         pegada.setLocation(eventoCopiado.getLocation());
-        Object actividad = eventoCopiado.getProperties().get(PROPIEDAD_ACTIVIDAD);
-        if (actividad != null) pegada.getProperties().put(PROPIEDAD_ACTIVIDAD, actividad);
+        Object actividad = eventoCopiado.getProperties().get(CaaApp.PROPIEDAD_ACTIVIDAD);
+        if (actividad != null) pegada.getProperties().put(CaaApp.PROPIEDAD_ACTIVIDAD, actividad);
         calendarioEventoCopiado.addEntry(pegada);
         entradas.add(pegada);
         guardarEventos();
@@ -1554,7 +1644,7 @@ public class CalendarApp extends Application {
                     intervalo.getEndDateTime().toString(),
                     intervalo.getZoneId().getId(),
                     cod(en.getRecurrenceRule()),
-                    cod(String.valueOf(en.getProperties().getOrDefault(PROPIEDAD_ACTIVIDAD, ""))),
+                    cod(String.valueOf(en.getProperties().getOrDefault(CaaApp.PROPIEDAD_ACTIVIDAD, ""))),
                     cod(String.valueOf(en.getProperties().getOrDefault(PROPIEDAD_EXPEDIENTE, ""))),
                     cod(String.valueOf(en.getProperties().getOrDefault(PROPIEDAD_NOTIFICACION, "")))));
         }
@@ -1579,7 +1669,7 @@ public class CalendarApp extends Application {
                 String regla = dec(f[7]);
                 if (!regla.isBlank()) entrada.setRecurrenceRule(regla);
                 if (f.length >= 9 && !dec(f[8]).isBlank()) {
-                    entrada.getProperties().put(PROPIEDAD_ACTIVIDAD, dec(f[8]));
+                    entrada.getProperties().put(CaaApp.PROPIEDAD_ACTIVIDAD, dec(f[8]));
                 }
                 if (f.length >= 10 && !dec(f[9]).isBlank()) {
                     entrada.getProperties().put(PROPIEDAD_EXPEDIENTE, dec(f[9]));
@@ -1732,15 +1822,4 @@ public class CalendarApp extends Application {
         reloj.play();
     }
 
-    public static void main(String[] args) {
-        fijarLocaleArgentina();
-        launch(args);
-    }
-
-    static void fijarLocaleArgentina() {
-        Locale argentina = Locale.forLanguageTag("es-AR");
-        Locale.setDefault(argentina);
-        Locale.setDefault(Locale.Category.DISPLAY, argentina);
-        Locale.setDefault(Locale.Category.FORMAT, argentina);
-    }
 }

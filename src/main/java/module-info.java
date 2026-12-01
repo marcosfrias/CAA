@@ -5,7 +5,6 @@ module com.caa.app {
     requires com.calendarfx.view;
     requires java.desktop;
     requires javafx.fxml;
-    requires fxribbon;
     requires com.dlsc.formsfx;
     requires org.apache.poi.ooxml;
     requires org.kordamp.ikonli.core;

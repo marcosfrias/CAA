@@ -1,4 +1,4 @@
-package com.caa.app;
+package com.caa.almacenamiento;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;

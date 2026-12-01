@@ -1,4 +1,4 @@
-package com.caa.app;
+package com.caa.expedientes;
 
 import com.dlsc.formsfx.model.structure.DataField;
 import com.dlsc.formsfx.model.structure.Field;
@@ -17,7 +17,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.function.Consumer;
 
-public final class FormularioPane extends BorderPane {
+public final class ExpedientePane extends BorderPane {
 
     private final ScrollPane scroll = new ScrollPane();
     private final Button agregarAuditoria = new Button("+");
@@ -35,9 +35,9 @@ public final class FormularioPane extends BorderPane {
     private final Consumer<Map<String, String>> alGuardar;
     private final Consumer<Map<String, String>> alAplicar;
     private Map<String, String> guardado = new LinkedHashMap<>();
-    private FormularioModel modelo;
+    private ExpedienteModel modelo;
 
-    public FormularioPane(FormularioModel modeloInicial, Consumer<Map<String, String>> alGuardar,
+    public ExpedientePane(ExpedienteModel modeloInicial, Consumer<Map<String, String>> alGuardar,
                           Consumer<Map<String, String>> alAplicar) {
         this.modelo = modeloInicial;
         this.alGuardar = alGuardar;
@@ -129,7 +129,7 @@ public final class FormularioPane extends BorderPane {
 
     /** Vuelve a una fila por sección y a los últimos valores guardados. */
     private void restablecer() {
-        modelo = new FormularioModel(guardado, modelo.getAnioEvento(),
+        modelo = new ExpedienteModel(guardado, modelo.getAnioEvento(),
                 modelo.getActividadesDisponibles(), 1, 1, 1);
         renderizar();
     }
@@ -144,7 +144,7 @@ public final class FormularioPane extends BorderPane {
                 escrito.put(campo.getID(), texto == null ? "" : texto);
             }
         }
-        FormularioModel nuevo = new FormularioModel(modelo.getValores(), modelo.getAnioEvento(),
+        ExpedienteModel nuevo = new ExpedienteModel(modelo.getValores(), modelo.getAnioEvento(),
                 modelo.getActividadesDisponibles(), auditorias, resoluciones, notificaciones);
         for (Field<?> campo : nuevo.getForm().getFields()) {
             if (campo instanceof DataField && escrito.containsKey(campo.getID())) {

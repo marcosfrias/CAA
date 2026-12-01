@@ -1,4 +1,4 @@
-package com.caa.app;
+package com.caa.notificaciones;
 
 import javafx.geometry.Pos;
 import javafx.scene.control.Button;

@@ -1,4 +1,4 @@
-package com.caa.app;
+package com.caa.notificaciones;
 
 import javafx.beans.binding.Bindings;
 import javafx.beans.property.ObjectProperty;

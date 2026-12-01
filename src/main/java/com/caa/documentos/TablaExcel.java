@@ -26,7 +26,9 @@ final class TablaExcel {
     private static final int FILAS_VISTA_PREVIA = 30;
     private static final int FILAS_POR_PAGINA_PDF = 14;
     private static final int COLUMNAS_POR_PAGINA_PDF = 4;
-    private static final Pattern MARCADOR = Pattern.compile("\\[Tabla (\\d+): .*\\]");
+    // Acepta el formato actual "[Tabla 1]" y el anterior
+    // "[Tabla 1: Hoja1]" para no romper expedientes ya guardados.
+    private static final Pattern MARCADOR = Pattern.compile("\\[Tabla (\\d+)(?:: .*)?\\]");
     private TablaExcel() { }
 
     static List<String> hojas(Path archivo) throws IOException {
@@ -105,8 +107,8 @@ final class TablaExcel {
         return filas;
     }
 
-    static String marcador(int indice, String nombre) {
-        return "[Tabla " + indice + ": " + nombre.replace("]", "") + "]";
+    static String marcador(int indice) {
+        return "[Tabla " + indice + "]";
     }
 
     static int indiceMarcador(String texto) {

@@ -1,4 +1,4 @@
-package com.caa.app;
+package com.caa.notificaciones;
 
 import java.net.URLDecoder;
 import java.net.URLEncoder;

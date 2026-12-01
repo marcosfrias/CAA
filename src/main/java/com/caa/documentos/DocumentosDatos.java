@@ -1,6 +1,6 @@
 package com.caa.documentos;
 
-import com.caa.app.Almacenamiento;
+import com.caa.almacenamiento.Almacenamiento;
 
 import java.awt.image.BufferedImage;
 import java.io.File;
@@ -19,7 +19,7 @@ import java.util.Locale;
 import java.util.stream.Stream;
 
 /** Guarda el texto, las imágenes y las firmas de un expediente asociado a un evento. */
-public final class Data {
+public final class DocumentosDatos {
 
     private final Path carpetaExpediente;
     private final Path carpetaImagenes;
@@ -29,7 +29,7 @@ public final class Data {
     private final Path archivoElementos;
     private final Path archivoGuardado;
 
-    public Data(String idExpediente) {
+    public DocumentosDatos(String idExpediente) {
         if (idExpediente == null || !idExpediente.matches("[A-Za-z0-9_-]+")) {
             throw new IllegalArgumentException("Identificador de expediente inválido.");
         }
@@ -256,7 +256,7 @@ public final class Data {
     private void agregarImagenes(Path carpeta, List<String> imagenes) {
         if (Files.notExists(carpeta)) return;
         try (Stream<Path> rutas = Files.walk(carpeta)) {
-            rutas.filter(Files::isRegularFile).filter(Data::esImagen)
+            rutas.filter(Files::isRegularFile).filter(DocumentosDatos::esImagen)
                     .map(this::rutaRelativa).forEach(imagenes::add);
         } catch (IOException e) {
             throw new IllegalStateException("No se pudieron listar las imágenes.", e);
@@ -267,7 +267,7 @@ public final class Data {
         List<String> libros = new ArrayList<>();
         if (Files.notExists(carpetaLibros)) return libros;
         try (Stream<Path> rutas = Files.walk(carpetaLibros)) {
-            rutas.filter(Files::isRegularFile).filter(Data::esLibroExcel)
+            rutas.filter(Files::isRegularFile).filter(DocumentosDatos::esLibroExcel)
                     .map(this::rutaRelativa).forEach(libros::add);
         } catch (IOException e) {
             throw new IllegalStateException("No se pudieron listar los libros de Excel.", e);

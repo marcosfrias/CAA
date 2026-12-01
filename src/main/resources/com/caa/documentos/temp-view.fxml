@@ -16,12 +16,11 @@
 <?import javafx.scene.layout.StackPane?>
 
 <BorderPane xmlns:fx="http://javafx.com/fxml"
-            fx:controller="com.caa.documentos.TempController">
+            fx:controller="com.caa.documentos.DocumentosController">
     <top>
         <VBox>
             <Label fx:id="tituloVentana" text="Expediente" visible="false" managed="false"/>
-            <HBox fx:id="barraHerramientas" alignment="CENTER_LEFT"
-                  style="-fx-background-color: white; -fx-border-color: #d0d0d0; -fx-border-width: 0 0 1 0;"/>
+            <fx:include fx:id="barra" source="barra-expediente.fxml"/>
         </VBox>
     </top>
 

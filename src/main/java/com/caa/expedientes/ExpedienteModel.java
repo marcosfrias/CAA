@@ -1,4 +1,4 @@
-package com.caa.app;
+package com.caa.expedientes;
 
 import com.dlsc.formsfx.model.structure.DataField;
 import com.dlsc.formsfx.model.structure.Element;
@@ -32,7 +32,7 @@ import java.util.Map;
  * filas se agregan con "+" y se quitan con "−". Solo la resolución lleva el año
  * editable (la auditoría ya tiene fecha), y todo se guarda por expediente.
  */
-public final class FormularioModel {
+public final class ExpedienteModel {
 
     private static final int MAX_FILAS = Integer.MAX_VALUE;
 
@@ -52,22 +52,22 @@ public final class FormularioModel {
     private final Form form;
     private final SingleSelectionField<String> campoActividad;
 
-    public FormularioModel(Map<String, String> guardados) {
+    public ExpedienteModel(Map<String, String> guardados) {
         this(guardados, LocalDate.now().getYear(), List.of());
     }
 
-    public FormularioModel(Map<String, String> guardados, int anioEvento) {
+    public ExpedienteModel(Map<String, String> guardados, int anioEvento) {
         this(guardados, anioEvento, List.of());
     }
 
-    public FormularioModel(Map<String, String> guardados, int anioEvento,
+    public ExpedienteModel(Map<String, String> guardados, int anioEvento,
                            List<String> actividadesDisponibles) {
         this(guardados, anioEvento, actividadesDisponibles,
                 contarAuditorias(guardados, anioEvento), contarResoluciones(guardados, anioEvento),
                 contarNotificaciones(guardados, anioEvento));
     }
 
-    public FormularioModel(Map<String, String> guardados, int anioEvento,
+    public ExpedienteModel(Map<String, String> guardados, int anioEvento,
                            List<String> actividadesDisponibles,
                            int cantidadAuditorias, int cantidadResoluciones, int cantidadNotificaciones) {
         this.actividadesDisponibles = new ArrayList<>(actividadesDisponibles == null

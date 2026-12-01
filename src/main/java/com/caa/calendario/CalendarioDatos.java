@@ -13,7 +13,9 @@
  *  See the License for the specific language governing permissions and
  *  limitations under the License.
  */
-package com.caa.app;
+package com.caa.calendario;
+
+import com.caa.app.CaaApp;
 
 import com.calendarfx.model.Calendar;
 import com.calendarfx.model.CalendarSource;
@@ -50,7 +52,7 @@ import java.util.Map;
 import java.util.Set;
 
 /** Controles y lógica para filtrar visitas por industria o fecha. */
-public final class Datos {
+public final class CalendarioDatos {
 
     private static final String NOMBRE = "Industria";
     private static final String FECHA = "Fecha";
@@ -75,7 +77,7 @@ public final class Datos {
     private ListView<?> listaResultados;
     private Node accesorioFinal;
 
-    public Datos(CalendarView vista, List<CalendarSource> grupos, CalendarSource actividades, Set<Entry<?>> entradas) {
+    public CalendarioDatos(CalendarView vista, List<CalendarSource> grupos, CalendarSource actividades, Set<Entry<?>> entradas) {
         this.vista = vista;
         this.grupos = grupos;
         this.actividades = actividades;
@@ -200,13 +202,13 @@ public final class Datos {
         LocalDate hasta = hoy.plusYears(1);
         Map<String, Entry<?>> resultados = new LinkedHashMap<>();
         for (Entry<?> ocurrencia : ocurrenciasEnRango(hoy, hasta)) {
-            if (categoria.equals(ocurrencia.getProperties().get(CalendarApp.PROPIEDAD_ACTIVIDAD))) {
+            if (categoria.equals(ocurrencia.getProperties().get(CaaApp.PROPIEDAD_ACTIVIDAD))) {
                 agregarUnico(resultados, ocurrencia);
             }
         }
         for (Entry<?> entrada : entradas) {
             if (!entrada.isRecurrence()
-                    && categoria.equals(entrada.getProperties().get(CalendarApp.PROPIEDAD_ACTIVIDAD))) {
+                    && categoria.equals(entrada.getProperties().get(CaaApp.PROPIEDAD_ACTIVIDAD))) {
                 agregarUnico(resultados, entrada);
             }
         }

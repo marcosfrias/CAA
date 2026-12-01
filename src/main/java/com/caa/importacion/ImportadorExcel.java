@@ -1,4 +1,4 @@
-package com.caa.app;
+package com.caa.importacion;
 
 import org.w3c.dom.Document;
 import org.w3c.dom.Element;
@@ -27,7 +27,7 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 
 /** Lee los datos de empresas y fechas de libros .xlsx sin fijar columnas por posición. */
-final class ImportadorExcel {
+public final class ImportadorExcel {
 
     private static final String NS = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
     private static final String NS_REL = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
@@ -45,7 +45,7 @@ final class ImportadorExcel {
     private ImportadorExcel() {
     }
 
-    static Resultado leer(Path archivo) throws IOException {
+    public static Resultado leer(Path archivo) throws IOException {
         try (ZipFile libro = new ZipFile(archivo.toFile())) {
             List<String> textos = leerTextosCompartidos(libro);
             Document relacionesDoc = xml(libro, "xl/_rels/workbook.xml.rels");
@@ -259,16 +259,16 @@ final class ImportadorExcel {
         return indice < 0 ? "" : valores.getOrDefault(indice, "");
     }
 
-    static String normalizar(String texto) {
+    public static String normalizar(String texto) {
         String plano = Normalizer.normalize(texto == null ? "" : texto, Normalizer.Form.NFD)
                 .replaceAll("\\p{M}", "").toUpperCase(Locale.ROOT);
         return plano.replaceAll("[^A-Z0-9]+", " ").trim();
     }
 
-    static final class Resultado {
-        final String hoja;
-        final List<Registro> registros;
-        final int fechasInvalidas;
+    public static final class Resultado {
+        public final String hoja;
+        public final List<Registro> registros;
+        public final int fechasInvalidas;
 
         Resultado(String hoja, List<Registro> registros, int fechasInvalidas) {
             this.hoja = hoja;
@@ -277,17 +277,17 @@ final class ImportadorExcel {
         }
     }
 
-    static final class Registro {
-        final int fila;
-        final String empresa;
-        final String actividad;
-        final String expediente;
-        final String email;
-        final String domicilio;
-        final String descripcion;
-        final String consultor;
-        final List<Fecha> fechas = new ArrayList<>();
-        final List<Resolucion> resoluciones = new ArrayList<>();
+    public static final class Registro {
+        public final int fila;
+        public final String empresa;
+        public final String actividad;
+        public final String expediente;
+        public final String email;
+        public final String domicilio;
+        public final String descripcion;
+        public final String consultor;
+        public final List<Fecha> fechas = new ArrayList<>();
+        public final List<Resolucion> resoluciones = new ArrayList<>();
 
         Registro(int fila, String empresa, String actividad, String expediente, String email,
                  String domicilio, String descripcion, String consultor) {
@@ -302,9 +302,9 @@ final class ImportadorExcel {
         }
     }
 
-    static final class Fecha {
-        final String etiqueta;
-        final LocalDate fecha;
+    public static final class Fecha {
+        public final String etiqueta;
+        public final LocalDate fecha;
 
         Fecha(String etiqueta, LocalDate fecha) {
             this.etiqueta = etiqueta;
@@ -312,9 +312,9 @@ final class ImportadorExcel {
         }
     }
 
-    static final class Resolucion {
-        final int anio;
-        final String texto;
+    public static final class Resolucion {
+        public final int anio;
+        public final String texto;
 
         Resolucion(int anio, String texto) {
             this.anio = anio;
@@ -323,7 +323,7 @@ final class ImportadorExcel {
     }
 
     private static final class Cabeceras {
-        final int fila;
+        public final int fila;
         int empresa = -1;
         int actividad = -1;
         int expediente = -1;
@@ -351,7 +351,7 @@ final class ImportadorExcel {
 
     private static final class ColumnaResolucion {
         final int indice;
-        final int anio;
+        public final int anio;
 
         ColumnaResolucion(int indice, int anio) {
             this.indice = indice;
