@@ -4,6 +4,7 @@ import com.dlsc.formsfx.model.structure.DataField;
 import com.dlsc.formsfx.model.structure.Field;
 import com.dlsc.formsfx.view.renderer.FormRenderer;
 import javafx.application.Platform;
+import javafx.beans.binding.Bindings;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
@@ -66,6 +67,7 @@ public final class ExpedientePane extends BorderPane {
             Map<String, String> valores = modelo.getValores();
             alGuardar.accept(valores);
             guardado = new LinkedHashMap<>(valores);
+            modelo.limpiarCambiosPersonalizados();
         });
         aplicar.setOnAction(e -> {
             modelo.getForm().persist();
@@ -101,7 +103,8 @@ public final class ExpedientePane extends BorderPane {
             }
         });
         guardar.disableProperty().unbind();
-        guardar.disableProperty().bind(modelo.getForm().persistableProperty().not());
+        guardar.disableProperty().bind(Bindings.or(
+                modelo.getForm().persistableProperty(), modelo.cambiosPersonalizadosProperty()).not());
         restablecer.disableProperty().unbind();
         boolean filasAgregadas = modelo.getCantidadAuditorias() > 1
                 || modelo.getCantidadResoluciones() > 1;

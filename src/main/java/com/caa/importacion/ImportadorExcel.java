@@ -33,6 +33,9 @@ public final class ImportadorExcel {
     private static final String NS_REL = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
     private static final String NS_PKG_REL = "http://schemas.openxmlformats.org/package/2006/relationships";
     private static final Pattern ANIO = Pattern.compile("(?:19|20)\\d{2}");
+    private static final Pattern REFERENCIA_RESOLUCION = Pattern.compile(
+            "(?i)(?:SADSyA|SADSyCC|SDSyA|SA)\\s*N\\s*[°ºo]?\\s*\\d+(?:\\s*/\\s*\\d{2,4})?");
+    private static final Pattern ANIO_RESOLUCION = Pattern.compile("/(\\d{2,4})\\s*$");
     private static final Pattern REFERENCIA_CELDA = Pattern.compile("([A-Z]+)");
     private static final List<DateTimeFormatter> FORMATOS_FECHA = List.of(
             new DateTimeFormatterBuilder().appendPattern("d/M/").appendValue(ChronoField.YEAR, 4)
@@ -88,7 +91,15 @@ public final class ImportadorExcel {
                     }
                     for (ColumnaResolucion columna : cabeceras.resoluciones) {
                         String contenido = valor(valores, columna.indice).trim();
-                        if (!contenido.isEmpty()) registro.resoluciones.add(new Resolucion(columna.anio, contenido));
+                        if (contenido.isEmpty()) continue;
+                        if (columna.anio > 0) {
+                            registro.resoluciones.add(new Resolucion(columna.anio, contenido));
+                        } else {
+                            List<String> referencias = separarResoluciones(contenido);
+                            for (String referencia : referencias) {
+                                registro.resoluciones.add(new Resolucion(anioResolucion(referencia), referencia));
+                            }
+                        }
                     }
                     registros.add(registro);
                 }
@@ -131,12 +142,35 @@ public final class ImportadorExcel {
                     Matcher matcher = ANIO.matcher(nombre);
                     if (matcher.find()) {
                         resultado.resoluciones.add(new ColumnaResolucion(indice, Integer.parseInt(matcher.group())));
+                    } else if (nombre.contains("ULTIMA RESOLUCION")) {
+                        resultado.resoluciones.add(new ColumnaResolucion(indice, 0));
                     }
                 }
             }
             if (resultado.empresa >= 0 && resultado.actividad >= 0) return resultado;
         }
         return null;
+    }
+
+    private static List<String> separarResoluciones(String contenido) {
+        List<String> referencias = new ArrayList<>();
+        Matcher matcher = REFERENCIA_RESOLUCION.matcher(contenido);
+        while (matcher.find()) referencias.add(matcher.group().replaceAll("\\s+", " ").trim());
+        if (!referencias.isEmpty()) return referencias;
+
+        // Si la celda usa otro formato, conservarla completa como texto.
+        for (String parte : contenido.split("\\R|\\s*[;|]\\s*")) {
+            if (!parte.isBlank()) referencias.add(parte.trim());
+        }
+        return referencias;
+    }
+
+    private static int anioResolucion(String texto) {
+        Matcher matcher = ANIO_RESOLUCION.matcher(texto);
+        if (!matcher.find()) return 0;
+        int anio = Integer.parseInt(matcher.group(1));
+        if (matcher.group(1).length() == 2) anio += anio < 50 ? 2000 : 1900;
+        return anio;
     }
 
     private static LocalDate fecha(String contenido) {

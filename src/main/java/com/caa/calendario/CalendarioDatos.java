@@ -21,6 +21,7 @@ import com.calendarfx.model.Calendar;
 import com.calendarfx.model.CalendarSource;
 import com.calendarfx.model.Entry;
 import com.calendarfx.view.CalendarView;
+import com.calendarfx.view.EntryViewBase;
 import javafx.animation.KeyFrame;
 import javafx.animation.Timeline;
 import javafx.application.Platform;
@@ -31,6 +32,7 @@ import javafx.scene.control.ComboBox;
 import javafx.scene.control.ListCell;
 import javafx.scene.control.ListView;
 import javafx.scene.control.TextField;
+import javafx.scene.paint.Color;
 import javafx.scene.input.ScrollEvent;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.HBox;
@@ -50,6 +52,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Consumer;
 
 /** Controles y lógica para filtrar visitas por industria o fecha. */
 public final class CalendarioDatos {
@@ -57,6 +60,9 @@ public final class CalendarioDatos {
     private static final String NOMBRE = "Industria";
     private static final String FECHA = "Fecha";
     private static final String CATEGORIA = "Actividad  ";
+    private static final String CERTIFICACIONES = "Certificaciones";
+    private static final String PROPIEDAD_CERTIFICACION = "certificacionResolucion";
+    private static final String PROPIEDAD_EXPEDIENTE = "expedienteId";
     private static final DateTimeFormatter FORMATO_DIA = new DateTimeFormatterBuilder()
             .appendPattern("dd/MM/")
             .appendValueReduced(ChronoField.YEAR, 2, 2, 2000)
@@ -76,6 +82,8 @@ public final class CalendarioDatos {
     private HBox barraFiltros;
     private ListView<?> listaResultados;
     private Node accesorioFinal;
+    private boolean modoCertificaciones;
+    private Consumer<Boolean> alCambiarModoCertificaciones = ignorado -> { };
 
     public CalendarioDatos(CalendarView vista, List<CalendarSource> grupos, CalendarSource actividades, Set<Entry<?>> entradas) {
         this.vista = vista;
@@ -86,12 +94,15 @@ public final class CalendarioDatos {
         vista.setShowSearchField(false);
         vista.setEnableTimeZoneSupport(false);
 
-        filtro.getItems().setAll(NOMBRE, FECHA, CATEGORIA);
+        filtro.getItems().setAll(NOMBRE, FECHA, CATEGORIA, CERTIFICACIONES);
         filtro.setValue(NOMBRE);
         filtro.setPrefWidth(115);
         filtro.valueProperty().addListener((observable, anterior, actual) -> {
             actualizarControlesFiltro();
+            modoCertificaciones = CERTIFICACIONES.equals(actual);
+            alCambiarModoCertificaciones.accept(modoCertificaciones);
             buscar(campo.getText());
+            Platform.runLater(this::actualizarColoresEventos);
         });
 
         selectorCategoria.setPromptText("Elegir categoría");
@@ -107,6 +118,10 @@ public final class CalendarioDatos {
 
         campo.setPrefColumnCount(18);
         campo.textProperty().addListener((observable, anterior, actual) -> buscar(actual));
+        vista.selectedPageProperty().addListener((observable, anterior, actual) ->
+                programarActualizacionColoresEventos());
+        vista.dateProperty().addListener((observable, anterior, actual) ->
+                programarActualizacionColoresEventos());
         vista.getSearchResultView().getSearchResults().addListener(
                 (ListChangeListener<Entry<?>>) cambio -> Platform.runLater(this::actualizarColoresResultados));
         for (CalendarSource grupo : grupos) {
@@ -133,6 +148,22 @@ public final class CalendarioDatos {
     /** Recalcula los resultados si cambian o se eliminan eventos. */
     public void refrescar() {
         buscar(campo.getText());
+        Platform.runLater(() -> {
+            actualizarColoresResultados();
+            programarActualizacionColoresEventos();
+        });
+    }
+
+    private void programarActualizacionColoresEventos() {
+        Timeline aplicarDespuesDeRenderizar = new Timeline(new KeyFrame(Duration.millis(150),
+                evento -> actualizarColoresEventos()));
+        aplicarDespuesDeRenderizar.setCycleCount(1);
+        aplicarDespuesDeRenderizar.play();
+    }
+
+    public void setAlCambiarModoCertificaciones(Consumer<Boolean> accion) {
+        alCambiarModoCertificaciones = accion == null ? ignorado -> { } : accion;
+        alCambiarModoCertificaciones.accept(modoCertificaciones);
     }
 
     /** Muestra en la barra de búsqueda el evento indicado. */
@@ -168,7 +199,9 @@ public final class CalendarioDatos {
     private void actualizarControlesFiltro() {
         if (barraFiltros == null) return;
         List<Node> controles = new ArrayList<>();
-        if (CATEGORIA.equals(filtro.getValue())) {
+        if (CERTIFICACIONES.equals(filtro.getValue())) {
+            controles.add(filtro);
+        } else if (CATEGORIA.equals(filtro.getValue())) {
             controles.addAll(List.of(filtro, selectorCategoria));
         } else {
             controles.addAll(List.of(filtro, campo));
@@ -178,6 +211,10 @@ public final class CalendarioDatos {
     }
 
     private void buscar(String texto) {
+        if (CERTIFICACIONES.equals(filtro.getValue())) {
+            buscarPorCertificaciones();
+            return;
+        }
         if (CATEGORIA.equals(filtro.getValue())) {
             buscarPorCategoria(selectorCategoria.getValue());
             return;
@@ -190,6 +227,17 @@ public final class CalendarioDatos {
         } else {
             buscarPorNombre(consulta);
         }
+    }
+
+    private void buscarPorCertificaciones() {
+        Map<String, Entry<?>> resultados = new LinkedHashMap<>();
+        for (Entry<?> entrada : entradas) {
+            if (!entrada.isRecurrence()
+                    && entrada.getProperties().containsKey(PROPIEDAD_EXPEDIENTE)) {
+                agregarUnico(resultados, entrada);
+            }
+        }
+        mostrarResultados(new ArrayList<>(resultados.values()));
     }
 
     private void buscarPorCategoria(String categoria) {
@@ -308,19 +356,92 @@ public final class CalendarioDatos {
 
     private void actualizarColoresVisibles() {
         for (Node nodo : vista.getSearchResultView().lookupAll(".search-result-cell")) {
-            if (!(nodo instanceof ListCell<?>)) continue;
-            Object elemento = ((ListCell<?>) nodo).getItem();
-            if (elemento instanceof Entry<?>) actualizarColor(nodo, (Entry<?>) elemento);
+            if (nodo instanceof ListCell<?>) {
+                Object elemento = ((ListCell<?>) nodo).getItem();
+                if (elemento instanceof Entry<?>) actualizarColor(nodo, (Entry<?>) elemento);
+            }
         }
     }
 
     private void actualizarColor(Node nodo, Entry<?> entrada) {
+        if (nodo instanceof ListCell<?> && CERTIFICACIONES.equals(filtro.getValue())) {
+            boolean certificada = Boolean.parseBoolean(String.valueOf(entrada.getProperties()
+                    .getOrDefault(PROPIEDAD_CERTIFICACION, "false")));
+            Color fondo = certificada ? Color.web("#b8e2c1") : Color.web("#f5c7c7");
+            Color texto = certificada ? Color.web("#0d5f2a") : Color.web("#9f201a");
+            ListCell<?> celda = (ListCell<?>) nodo;
+            celda.setStyle("-fx-background-color: " + toHex(fondo) + "; -fx-text-fill: " + toHex(texto)
+                    + "; -fx-border-color: " + toHex(texto) + "; -fx-border-width: 0 0 0 4px;");
+            celda.setTextFill(texto);
+            for (Node hijo : celda.lookupAll(".label")) {
+                if (hijo instanceof javafx.scene.control.Label) ((javafx.scene.control.Label) hijo).setTextFill(texto);
+            }
+            for (Node hijo : ((Parent) nodo).getChildrenUnmodifiable()) actualizarColorIconoCertificacion(hijo, texto);
+            return;
+        }
+        if (nodo instanceof ListCell<?>) {
+            ((ListCell<?>) nodo).setStyle("");
+            ((ListCell<?>) nodo).setTextFill(Color.BLACK);
+            for (Node hijo : ((Parent) nodo).lookupAll(".label")) {
+                if (hijo instanceof javafx.scene.control.Label) {
+                    ((javafx.scene.control.Label) hijo).setTextFill(Color.BLACK);
+                }
+            }
+        }
         if (nodo instanceof Circle) {
+            ((Circle) nodo).setFill(null);
             nodo.getStyleClass().removeIf(estilo -> estilo.matches("style\\d+-icon"));
             nodo.getStyleClass().add(entrada.getCalendar().getStyle() + "-icon");
         } else if (nodo instanceof Parent) {
             for (Node hijo : ((Parent) nodo).getChildrenUnmodifiable()) actualizarColor(hijo, entrada);
         }
+    }
+
+    private void actualizarColorIconoCertificacion(Node nodo, Color color) {
+        if (nodo instanceof Circle) {
+            ((Circle) nodo).setFill(color);
+            return;
+        }
+        if (nodo instanceof Parent) {
+            for (Node hijo : ((Parent) nodo).getChildrenUnmodifiable()) {
+                actualizarColorIconoCertificacion(hijo, color);
+            }
+        }
+    }
+
+    private void actualizarColoresEventos() {
+        for (Node nodo : vista.lookupAll(".default-style-entry")) actualizarColorEvento(nodo);
+        for (Node nodo : vista.lookupAll(".default-style-entry-small")) actualizarColorEvento(nodo);
+    }
+
+    private void actualizarColorEvento(Node nodo) {
+        if (!(nodo instanceof EntryViewBase<?>)) return;
+        Entry<?> entrada = ((EntryViewBase<?>) nodo).getEntry();
+        if (!modoCertificaciones || !entrada.getProperties().containsKey(PROPIEDAD_EXPEDIENTE)) {
+            nodo.setStyle("");
+            for (Node hijo : ((Parent) nodo).lookupAll(".label")) {
+                if (hijo instanceof javafx.scene.control.Label) {
+                    ((javafx.scene.control.Label) hijo).setTextFill(Color.BLACK);
+                }
+            }
+            return;
+        }
+        boolean certificada = Boolean.parseBoolean(String.valueOf(entrada.getProperties()
+                .getOrDefault(PROPIEDAD_CERTIFICACION, "false")));
+        Color fondo = certificada ? Color.web("#dff2e3") : Color.web("#f8dddd");
+        Color texto = certificada ? Color.web("#16723a") : Color.web("#b3261e");
+        nodo.setStyle("-fx-background-color: " + toHex(fondo) + "; -fx-border-color: " + toHex(texto)
+                + "; -fx-border-width: 1.5px;");
+        for (Node hijo : ((Parent) nodo).lookupAll(".label")) {
+            if (hijo instanceof javafx.scene.control.Label) {
+                ((javafx.scene.control.Label) hijo).setTextFill(texto);
+            }
+        }
+    }
+
+    private static String toHex(Color color) {
+        return String.format("#%02X%02X%02X", Math.round(color.getRed() * 255),
+                Math.round(color.getGreen() * 255), Math.round(color.getBlue() * 255));
     }
 
     private void mostrarResultados(List<Entry<?>> resultados) {

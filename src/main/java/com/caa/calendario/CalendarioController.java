@@ -102,6 +102,7 @@ import java.time.format.DateTimeFormatter;
 public final class CalendarioController {
 
     private static final String PROPIEDAD_EXPEDIENTE = "expedienteId";
+    private static final String PROPIEDAD_CERTIFICACION = "certificacionResolucion";
     private static final String PROPIEDAD_NOTIFICACION = "notificacionId";
     private static final String PROPIEDAD_LISTENER_TITULO_AUDITORIA = "listenerTituloAuditoria";
     private static final ZoneId ZONA_ARGENTINA = ZoneId.of("America/Argentina/Cordoba");
@@ -122,6 +123,7 @@ public final class CalendarioController {
     private final Calendar calendarioAuxiliar = new Calendar("Sin industria");
     private final PauseTransition guardadoPendiente = new PauseTransition(Duration.millis(500));
     private CalendarioDatos datos;
+    private boolean modoCertificaciones;
     private boolean cargando = false;
     private Stage ventana;
     private Stage ventanaFormsFx;
@@ -185,6 +187,12 @@ public final class CalendarioController {
         botonNotificaciones = new BotonNotificacion();
         botonNotificaciones.setOnAction(evento -> abrirNotificacionesPendientes());
         datos = new CalendarioDatos(calendarView, grupos, actividades, entradas);
+        datos.setAlCambiarModoCertificaciones(activo -> {
+            modoCertificaciones = activo;
+            if (calendarView.getSelectedPage() == CalendarView.Page.YEAR) {
+                Platform.runLater(() -> configurarColoresAnuales(calendarView));
+            }
+        });
         datos.setAccesorioFinal(botonNotificaciones);
         datos.instalar(root);
         actualizarEstadoNotificaciones();
@@ -431,8 +439,7 @@ public final class CalendarioController {
                 String fecha = entrada.getInterval().getStartDateTime().toLocalDate()
                         .format(DateTimeFormatter.ofPattern("dd/MM/yyyy"));
                 Notificacion notificacion = buscarNotificacionDe(entrada);
-                boolean esNotificacion = entrada.getTitle() != null
-                        && ImportadorExcel.normalizar(entrada.getTitle()).startsWith("NOTIFICACION");
+                boolean esNotificacion = ImportadorExcel.normalizar(tituloSinMarca(entrada)).startsWith("NOTIFICACION");
                 String fechaNotificacion = "";
                 if (notificacion != null && notificacion.getFechaLimite() != null) {
                     fechaNotificacion = notificacion.getFechaLimite()
@@ -590,6 +597,8 @@ public final class CalendarioController {
                     entrada.setInterval(new Interval(inicio, inicio.plusHours(1), ZONA_ARGENTINA));
                     entrada.setLocation(registro.domicilio);
                     entrada.getProperties().put(PROPIEDAD_EXPEDIENTE, idExpediente);
+                    aplicarMarcaCertificacion(entrada, Boolean.parseBoolean(
+                            formulario.getOrDefault("certifico1", formulario.getOrDefault("certifico", "false"))));
                     if (!actividad.isEmpty()) entrada.getProperties().put(CaaApp.PROPIEDAD_ACTIVIDAD, actividad);
                     calendarioEmpresa.addEntry(entrada);
                     entradas.add(entrada);
@@ -644,6 +653,9 @@ public final class CalendarioController {
             resolucion++;
             valores.put("resolucionAnio" + resolucion, String.valueOf(item.anio));
             valores.put("resolucion" + resolucion, item.texto);
+            boolean certifica = item.texto != null
+                    && item.texto.stripLeading().toUpperCase(Locale.ROOT).startsWith("SA");
+            valores.put("certifico" + resolucion, String.valueOf(certifica));
         }
         return valores;
     }
@@ -684,7 +696,7 @@ public final class CalendarioController {
         for (Entry<?> entrada : entradas) {
             if (entrada.getCalendar() == null || entrada.isRecurrence()) continue;
             resultado.add(claveEvento(ImportadorExcel.normalizar(entrada.getCalendar().getName()),
-                    entrada.getTitle(), entrada.getInterval().getStartDateTime().toLocalDate(),
+                    tituloSinMarca(entrada), entrada.getInterval().getStartDateTime().toLocalDate(),
                     String.valueOf(entrada.getProperties().getOrDefault(PROPIEDAD_EXPEDIENTE, ""))));
         }
         return resultado;
@@ -753,6 +765,7 @@ public final class CalendarioController {
         ExpedienteModel modelo = new ExpedienteModel(guardados, anioEvento, nombresActividades());
         ExpedientePane formulario = new ExpedientePane(modelo, valores -> {
             guardarFormulario(idFormulario, valores);
+            actualizarMarcaCertificacion(idFormulario, valores);
             actualizarActividadEvento(entrada, valores.get("actividad"));
             controladorExpediente.generarInformeFormulario(valores);
         }, controladorExpediente::generarInformeFormulario);
@@ -795,13 +808,13 @@ public final class CalendarioController {
      */
     private static void completarConEvento(Map<String, String> valores, Entry<?> entrada) {
         String empresa = entrada.getCalendar() == null ? "" : entrada.getCalendar().getName();
-        if (empresa == null || empresa.isBlank()) empresa = entrada.getTitle();
+        if (empresa == null || empresa.isBlank()) empresa = tituloSinMarca(entrada);
         ponerSiVacio(valores, "company", empresa);
 
         Object actividad = entrada.getProperties().get(CaaApp.PROPIEDAD_ACTIVIDAD);
         if (actividad instanceof String) ponerSiVacio(valores, "actividad", (String) actividad);
 
-        if (!entrada.getTitle().startsWith("Notificación CAA")) {
+        if (!tituloSinMarca(entrada).startsWith("Notificación CAA")) {
             LocalDate fecha = entrada.getInterval().getStartDateTime().toLocalDate();
             ponerSiVacio(valores, "auditoriaFecha1", String.format("%02d/%02d/%04d",
                     fecha.getDayOfMonth(), fecha.getMonthValue(), fecha.getYear()));
@@ -1006,20 +1019,18 @@ public final class CalendarioController {
         if (calendario == null) return;
 
         String tituloPredeterminado = Messages.getString("DateControl.DEFAULT_ENTRY_TITLE");
-        boolean eraPredeterminado = entrada.getTitle() == null
-                || entrada.getTitle().isBlank()
-                || entrada.getTitle().equalsIgnoreCase(tituloPredeterminado)
-                || entrada.getTitle().equalsIgnoreCase("Nuevo Evento");
+        String tituloActualSinMarca = tituloSinMarca(entrada);
+        boolean eraPredeterminado = tituloActualSinMarca.isBlank()
+                || tituloActualSinMarca.equalsIgnoreCase(tituloPredeterminado)
+                || tituloActualSinMarca.equalsIgnoreCase("Nuevo Evento");
         String tituloAutomaticoAnterior = "Auditoría " + calendario.getName();
-        boolean eraTituloAutomaticoAnterior = entrada.getTitle() != null
-                && entrada.getTitle().equalsIgnoreCase(tituloAutomaticoAnterior);
+        boolean eraTituloAutomaticoAnterior = tituloActualSinMarca.equalsIgnoreCase(tituloAutomaticoAnterior);
         boolean eraTituloConExpediente = false;
         Object id = entrada.getProperties().get(PROPIEDAD_EXPEDIENTE);
-        if (id instanceof String && entrada.getTitle() != null
-                && entrada.getTitle().startsWith("Auditoría — ")) {
+        if (id instanceof String && tituloActualSinMarca.startsWith("Auditoría — ")) {
             String numero = cargarFormulario((String) id).get("fileNumber");
             if (numero != null && !numero.isBlank()
-                    && entrada.getTitle().equalsIgnoreCase("Auditoría — " + numero.trim())) {
+                    && tituloActualSinMarca.equalsIgnoreCase("Auditoría — " + numero.trim())) {
                 eraTituloConExpediente = true;
             }
         }
@@ -1028,14 +1039,14 @@ public final class CalendarioController {
         }
 
         if (Boolean.TRUE.equals(entrada.getProperties().get(PROPIEDAD_LISTENER_TITULO_AUDITORIA))) return;
-        String tituloInicial = entrada.getTitle();
+        String tituloInicial = tituloActualSinMarca;
         boolean tituloAutomatico = eraPredeterminado || eraTituloAutomaticoAnterior || eraTituloConExpediente
                 || tituloInicial.equals(tituloAuditoria(calendario));
         final String[] ultimoTituloAutomatico = {tituloAutomatico ? tituloInicial : null};
         entrada.getProperties().put(PROPIEDAD_LISTENER_TITULO_AUDITORIA, true);
         entrada.calendarProperty().addListener((observable, anterior, nuevo) -> {
             if (nuevo == null) return;
-            String tituloActual = entrada.getTitle();
+            String tituloActual = tituloSinMarca(entrada);
             if (ultimoTituloAutomatico[0] != null && tituloActual.equals(ultimoTituloAutomatico[0])) {
                 ultimoTituloAutomatico[0] = tituloAuditoria(nuevo);
                 entrada.setTitle(ultimoTituloAutomatico[0]);
@@ -1213,7 +1224,7 @@ public final class CalendarioController {
             }
             notificacion.setFechaLimite(resultado.getFechaLimite());
             notificacion.setDescripcion(resultado.getDescripcion());
-            notificacion.setTituloEvento(entrada.getTitle());
+            notificacion.setTituloEvento(tituloSinMarca(entrada));
             notificacion.setFechaEvento(entrada.getInterval().getStartDateTime());
             notificacion.setAtendida(false);
 
@@ -1511,7 +1522,7 @@ public final class CalendarioController {
                             javafx.event.EventHandler<javafx.event.ActionEvent> accionOriginal = item.getOnAction();
                             item.setOnAction(evt -> {
                                 Entry<?> entrada = param.getEntryView() != null ? param.getEntryView().getEntry() : null;
-                                String titulo = entrada != null ? entrada.getTitle() : null;
+                                String titulo = entrada != null ? tituloSinMarca(entrada) : null;
                                 String mensaje = (titulo != null && !titulo.isBlank())
                                         ? "¿Está seguro de que desea eliminar el evento \"" + titulo + "\"?"
                                         : "¿Está seguro de que desea eliminar este evento?";
@@ -1577,7 +1588,7 @@ public final class CalendarioController {
     /** Guarda una copia independiente de los datos básicos del evento seleccionado. */
     private void copiarEvento(Entry<?> entrada) {
         if (entrada == null || entrada.getCalendar() == null || entrada.getCalendar().isReadOnly()) return;
-        Entry<Object> copia = new Entry<>(entrada.getTitle());
+        Entry<Object> copia = new Entry<>(tituloSinMarca(entrada));
         copia.setInterval(entrada.getInterval());
         copia.setFullDay(false);
         copia.setLocation(entrada.getLocation());
@@ -1650,12 +1661,35 @@ public final class CalendarioController {
                 protected void update(LocalDate fecha) {
                     super.update(fecha);
                     setStyle("");
-
+                    setTextFill(javafx.scene.paint.Color.web("#333333"));
                     if (view.isShowToday() && fecha.equals(view.getToday())) return;
-
                     for (Calendar calendario : view.getCalendars()) {
                         if (view.isCalendarVisible(calendario)
                                 && calendario.findEntries(fecha, fecha, view.getZoneId()).containsKey(fecha)) {
+                            if (modoCertificaciones) {
+                                Object encontrados = calendario.findEntries(fecha, fecha, view.getZoneId()).get(fecha);
+                                boolean hayExpediente = false;
+                                boolean hayNoCertificada = false;
+                                for (Object objeto : encontrados instanceof List<?> ? (List<?>) encontrados : List.of()) {
+                                    if (!(objeto instanceof Entry<?>)) continue;
+                                    Entry<?> entrada = (Entry<?>) objeto;
+                                    if (!entrada.getProperties().containsKey(PROPIEDAD_EXPEDIENTE)) continue;
+                                    hayExpediente = true;
+                                    if (!Boolean.parseBoolean(String.valueOf(entrada.getProperties()
+                                            .getOrDefault(PROPIEDAD_CERTIFICACION, "false")))) {
+                                        hayNoCertificada = true;
+                                    }
+                                }
+                                if (hayExpediente) {
+                                    boolean certificada = !hayNoCertificada;
+                                    setStyle(certificada
+                                            ? "-fx-background-color: #dff2e3; -fx-border-color: #16723a; -fx-border-width: 1px;"
+                                            : "-fx-background-color: #f8dddd; -fx-border-color: #b3261e; -fx-border-width: 1px;");
+                                    setTextFill(certificada ? javafx.scene.paint.Color.web("#16723a")
+                                            : javafx.scene.paint.Color.web("#b3261e"));
+                                    return;
+                                }
+                            }
                             setStyle("-fx-background-color: derive(-" + calendario.getStyle() + "-color, 70%);");
                             return;
                         }
@@ -1663,6 +1697,31 @@ public final class CalendarioController {
                 }
             });
         }
+    }
+
+    private void actualizarMarcaCertificacion(String idExpediente, Map<String, String> valores) {
+        boolean certificada = Boolean.parseBoolean(valores.getOrDefault("certifico1",
+                valores.getOrDefault("certifico", "false")));
+        for (Entry<?> entrada : entradas) {
+            if (idExpediente.equals(entrada.getProperties().get(PROPIEDAD_EXPEDIENTE))) {
+                aplicarMarcaCertificacion(entrada, certificada);
+            }
+        }
+        if (datos != null) datos.refrescar();
+        guardarEventos();
+    }
+
+    private void aplicarMarcaCertificacion(Entry<?> entrada, boolean certificada) {
+        entrada.getProperties().put(PROPIEDAD_CERTIFICACION, String.valueOf(certificada));
+    }
+
+    private static String tituloSinMarca(Entry<?> entrada) {
+        return quitarMarca(entrada.getTitle());
+    }
+
+    private static String quitarMarca(String titulo) {
+        if (titulo == null) return "";
+        return titulo.replaceFirst("\\s*(?:✓|✗|✅|❌)$", "").replaceFirst("^(?:✅|❌)\\s*", "");
     }
 
     // ---------- Persistencia ----------
@@ -1712,7 +1771,7 @@ public final class CalendarioController {
             Interval intervalo = en.getInterval();
             lineas.add(String.join("\t",
                     cod(claveCalendario(en.getCalendar())),
-                    cod(en.getTitle()),
+                    cod(tituloSinMarca(en)),
                     cod(en.getLocation()),
                     String.valueOf(en.isFullDay()),
                     intervalo.getStartDateTime().toString(),
@@ -1736,7 +1795,7 @@ public final class CalendarioController {
             if (calendario == null) continue;
 
             try {
-                Entry<Object> entrada = new Entry<>(dec(f[1]));
+                Entry<Object> entrada = new Entry<>(quitarMarca(dec(f[1])));
                 entrada.setInterval(new Interval(
                         LocalDateTime.parse(f[4]), LocalDateTime.parse(f[5]), ZoneId.of(f[6])));
                 entrada.setFullDay(Boolean.parseBoolean(f[3]));
@@ -1751,6 +1810,12 @@ public final class CalendarioController {
                 }
                 if (f.length >= 11 && !dec(f[10]).isBlank()) {
                     entrada.getProperties().put(PROPIEDAD_NOTIFICACION, dec(f[10]));
+                }
+
+                if (f.length >= 10 && !dec(f[9]).isBlank()) {
+                    Map<String, String> formulario = cargarFormulario(dec(f[9]));
+                    aplicarMarcaCertificacion(entrada, Boolean.parseBoolean(formulario.getOrDefault(
+                            "certifico1", formulario.getOrDefault("certifico", "false"))));
                 }
 
                 calendario.addEntry(entrada);

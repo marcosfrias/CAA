@@ -16,6 +16,7 @@ import javafx.beans.property.StringProperty;
 import javafx.geometry.Pos;
 import javafx.scene.control.CheckBox;
 import javafx.scene.control.DatePicker;
+import javafx.scene.control.TextField;
 import javafx.scene.layout.HBox;
 
 import java.time.LocalDate;
@@ -42,6 +43,7 @@ public final class ExpedienteModel {
 
     private final Map<String, StringProperty> campos = new LinkedHashMap<>();
     private final Map<Integer, BooleanProperty> certificados = new LinkedHashMap<>();
+    private final BooleanProperty cambiosPersonalizados = new SimpleBooleanProperty(false);
     private final List<String> actividadesDisponibles;
     private final int anioEvento;
     private final int cantidadAuditorias;
@@ -134,7 +136,8 @@ public final class ExpedienteModel {
             BooleanProperty certificado = certificados.get(fila);
             StringProperty fechaPropiedad = campos.get(clave);
             StringField resolucion = campo(clave, "Resolución periodo")
-                    .render(() -> new ResolucionControl(fechaPropiedad, anioPropiedad, certificado));
+                    .render(() -> new ResolucionControl(fechaPropiedad, anioPropiedad, certificado,
+                            cambiosPersonalizados));
             if (fila > 1) resolucion.styleClass("fila-inicio");
             resoluciones.add(resolucion);
         }
@@ -274,6 +277,10 @@ public final class ExpedienteModel {
 
     public Form getForm() { return form; }
 
+    public BooleanProperty cambiosPersonalizadosProperty() { return cambiosPersonalizados; }
+
+    public void limpiarCambiosPersonalizados() { cambiosPersonalizados.set(false); }
+
     public List<String> getActividadesDisponibles() {
         return List.copyOf(actividadesDisponibles);
     }
@@ -373,37 +380,36 @@ public final class ExpedienteModel {
         }
     }
 
-    /** Fecha de resolución y casilla "Certificó" en el mismo renglón. */
+    /** Referencia de resolución escrita como texto y casilla "Certificó". */
     private static final class ResolucionControl extends SimpleTextControl {
-        private final DatePicker fecha;
+        private final TextField referencia;
         private final CheckBox certificado;
 
         private ResolucionControl(StringProperty fechaPropiedad, StringProperty anioPropiedad,
-                                  BooleanProperty propiedad) {
-            fecha = new DatePicker(parsearFecha(fechaPropiedad.get()));
-            fecha.setEditable(true);
-            fecha.setPromptText("d/M/yyyy");
-            fecha.setPrefWidth(170);
-            fecha.setConverter(new javafx.util.StringConverter<>() {
-                @Override public String toString(LocalDate date) {
-                    return date == null ? "" : date.getDayOfMonth() + "/" + date.getMonthValue() + "/" + date.getYear();
+                                  BooleanProperty propiedad, BooleanProperty cambiosPersonalizados) {
+            referencia = new TextField(fechaPropiedad.get());
+            referencia.setPromptText("Ej.: SADSyA N°681/2017");
+            referencia.setPrefWidth(240);
+            referencia.textProperty().bindBidirectional(fechaPropiedad);
+            referencia.textProperty().addListener((obs, antes, nuevo) -> {
+                cambiosPersonalizados.set(true);
+                java.util.regex.Matcher matcher = java.util.regex.Pattern
+                        .compile("/(\\d{2,4})\\s*$").matcher(nuevo == null ? "" : nuevo.trim());
+                if (matcher.find()) {
+                    int anio = Integer.parseInt(matcher.group(1));
+                    if (matcher.group(1).length() == 2) anio += anio < 50 ? 2000 : 1900;
+                    anioPropiedad.set(String.valueOf(anio));
                 }
-                @Override public LocalDate fromString(String text) { return parsearFecha(text); }
             });
-            fecha.valueProperty().addListener((obs, antes, nueva) -> {
-                if (nueva == null) return;
-                fechaPropiedad.set(nueva.getDayOfMonth() + "/" + nueva.getMonthValue() + "/" + nueva.getYear());
-                anioPropiedad.set(String.valueOf(nueva.getYear()));
-            });
-            fechaPropiedad.addListener((obs, antes, nuevo) -> fecha.setValue(parsearFecha(nuevo)));
             certificado = new CheckBox("Certificó");
             certificado.selectedProperty().bindBidirectional(propiedad);
+            certificado.selectedProperty().addListener((obs, antes, nuevo) -> cambiosPersonalizados.set(true));
         }
 
         @Override
         public void layoutParts() {
             super.layoutParts();
-            HBox fila = new HBox(8, fecha, certificado);
+            HBox fila = new HBox(8, referencia, certificado);
             fila.setAlignment(Pos.CENTER_LEFT);
             getChildren().remove(stack);
             add(fila, 2, 0, Math.max(1, field.getSpan() - 2), 1);
